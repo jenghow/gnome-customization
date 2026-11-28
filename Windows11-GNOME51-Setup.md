@@ -1840,7 +1840,7 @@ Restart GTK/Chromium apps afterwards — they cache fonts and fontconfig state a
 
 ## 9. Active-window accent border — custom `focus-border` extension
 
-GNOME has no native focused-window border. This local extension draws a 3px `#0969C8` rounded border around the focused window for non-GTK apps only (GTK apps get the same border from the Fluent CSS patched in step 2a; the Firefox family is skipped to avoid a double border). The border actor is stacked directly above the window group — below the taskbar, menus, overview, and notifications — and its drawing is clipped to the monitors' work areas, so it cannot paint over the Dash to Panel taskbar even when a window extends beneath it. Both Fluent Light and Dark carry the step 2a patch, so GTK windows keep the border in `dark`, `light`, and `mixed`.
+GNOME has no native focused-window border. This local extension draws a 3px `#0969C8` rounded border around the focused window for non-GTK apps only (GTK apps get the same border from the Fluent CSS patched in step 2a; the Firefox family is skipped to avoid a double border). The border actor is stacked directly above the window group — below the taskbar, menus, overview, and notifications — and its drawing is clipped to the monitors' work areas, so it cannot paint over the Dash to Panel taskbar even when a window extends beneath it. Both Fluent Light and Dark carry the step 2a patch, so GTK windows keep the border in `dark`, `light`, and `mixed`. Chromium-based browsers include their client-side shadow in the Wayland buffer, so the extension applies the same 3px left / 2px top / 2px right / 4px bottom inset to Chrome/Chromium, Brave, Helium, Edge, Vivaldi, Opera, Yandex, Thorium, Iridium, and Slimjet, hugging the visible surface rather than the shadow's outer edge.
 
 The extension UUID is `<FOCUS_BORDER_UUID>` (default `focus-border@win11.local`); substitute it in both paths and in `metadata.json`. This default contains no personal data — do not replace it with the user's username, email address, or hostname.
 
@@ -1873,6 +1873,16 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const BORDER_COLOR = '#0969C8';
 const BORDER_WIDTH = 3;
 const BORDER_RADIUS = 8;
+
+// Chromium-based browsers include their CSD shadow in the Wayland buffer, so
+// Meta's frame rect sits 3px left / 2px top / 2px right / 4px bottom outside
+// the visible surface. Inset the border so it hugs the window, not the shadow.
+// Covers Chrome/Chromium, Brave, Helium, Edge, Vivaldi, Opera, Yandex, Thorium,
+// Iridium, and Slimjet; add other Chromium-based class names to the regex.
+const CHROMIUM_INSETS = {left: 3, top: 2, right: 2, bottom: 4};
+const NO_INSETS = {left: 0, top: 0, right: 0, bottom: 0};
+const CHROMIUM_CLASS_RE =
+    /(chrome|chromium|brave|helium|msedge|microsoft[-.]edge|vivaldi|opera|yandex|thorium|iridium|slimjet)/i;
 
 function hexToRgb(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -2038,6 +2048,14 @@ export default class FocusBorderExtension extends Extension {
         ctx.stroke();
     }
 
+    _borderInsets(win) {
+        const names = [win.get_wm_class_instance(), win.get_wm_class()];
+        if (names.some(n => typeof n === 'string' &&
+                CHROMIUM_CLASS_RE.test(n)))
+            return CHROMIUM_INSETS;
+        return NO_INSETS;
+    }
+
     _sync() {
         if (!this._border)
             return;
@@ -2052,16 +2070,25 @@ export default class FocusBorderExtension extends Extension {
 
         // Expand the drawing area by the border width on every side. _draw()
         // strokes inside the actor's edge, so the 3px band lands just outside
-        // the window frame and never covers app content.
+        // the visible window surface. Chrome's Wayland buffer includes its CSD
+        // shadow, so inset the frame rect or the band floats 2-4px away.
         const rect = win.get_frame_rect();
+        const insets = this._borderInsets(win);
         const t = BORDER_WIDTH;
-        const w = rect.width + 2 * t;
-        const h = rect.height + 2 * t;
+        const x = rect.x + insets.left;
+        const y = rect.y + insets.top;
+        const w = rect.width - insets.left - insets.right + 2 * t;
+        const h = rect.height - insets.top - insets.bottom + 2 * t;
+
+        if (w <= 2 * t || h <= 2 * t) {
+            this._border.hide();
+            return;
+        }
 
         this._w = w;
         this._h = h;
-        this._x = rect.x - t;
-        this._y = rect.y - t;
+        this._x = x - t;
+        this._y = y - t;
         this._border.set_size(w, h);
         this._border.set_position(this._x, this._y);
         this._border.queue_repaint();
@@ -2565,6 +2592,7 @@ Packages installed from the repos/AUR (`ttf-segoe-ui-variable`, `gnome-shell-ext
 - **A Chrome/Edge PWA shows the browser icon on the taskbar:** its desktop file still has the X11 `StartupWMClass=crx_<id>` instead of the Wayland app_id (`chrome-<app-id>-<Profile>` / `msedge-<app-id>-<Profile>`). Run `pwa-icon-fix` (step 7f) and close/reopen the PWA window — GNOME only re-evaluates the window→app association when the window is created. A custom non-`crx_` value is left alone; use `--force`. If the script reports no fix, a stale window is the likely cause, not the entry.
 - **Notification banners stay at the top:** Notification Banner Reloaded is `OUT_OF_DATE` (state 4) and inert. Re-apply the metadata bump and version-validation toggle from step 6, then confirm state 1.
 - **Focused GTK window has no blue border:** the Fluent theme patch from step 2a is missing, predates the app start, or only Dark was patched. Re-run the step 2a block (it is idempotent; `install.sh` wipes the patch), then restart the GTK app. `mixed`/`light` use `Fluent-round-Light`; the focus-border extension intentionally skips GTK windows.
+- **Chromium-based browser border floats a few pixels off the window:** the extension's Chromium inset (step 9) is missing or the browser's shadow changed. Re-apply the step 9 `CHROMIUM_CLASS_RE` / `CHROMIUM_INSETS` logic and log out/in; Chromium-based Wayland buffers include their CSD shadow (3px left, 2px top, 2px right, 4px bottom).
 - **Accent border draws over the taskbar or menus:** the border actor must be stacked above `global.window_group`, not at the top of `Main.uiGroup`, and the repaint must be clipped to the monitors' work areas. Re-apply the step 9 code and log out/in — `set_child_above_sibling(this._border, null)` and an unclipped repaint are the old buggy form.
 - **GTK apps appear light:** check `gtk-application-prefer-dark-theme=1` in both `~/.config/gtk-{3.0,4.0}/settings.ini`, keep the `~/.local/share/themes` symlinks, and restart the apps (Chromium caches GTK colours at startup).
 - **Titlebar height did not change:** GTK apps read user CSS only at startup — restart them. Confirm `~/.config/gtk-4.0/gtk.css` imports `titlebar-size-gtk4.css` (`win11-titlebar` and `win11-theme` keep it; `win11-theme refresh` rewrites the wrapper) and that `~/.config/gtk-3.0/gtk.css` imports `titlebar-size-gtk3.css`. GTK3 cannot go below 40px — `GtkHeaderBar` enforces that floor even with `min-height: 0px`; the 32px bar applies to GTK4/libadwaita apps. `win11-titlebar default` restores the theme heights.

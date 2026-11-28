@@ -173,6 +173,67 @@ done
 
 GTK4/libadwaita is wired by `win11-theme` (step 4): it links `~/.config/gtk-4.0/assets` and generates `gtk.css`, which imports the active variant followed by the titlebar overrides from step 10. GTK4 always loads that file at user-CSS priority and never auto-loads `gtk-dark.css`, so the wrapper must import the variant matching the current mode.
 
+### 2a. Focus border inside the GTK themes
+
+Fluent does not ship the Windows 11 3px `#0969C8` focus border. The `focus-border` extension (step 9) deliberately skips GTK windows, so the border must be added to Fluent's GTK CSS for **every Fluent-round variant** — Light, Dark, and their compact builds. Patching only Dark is why GTK apps lose the border in `mixed`/`light` mode, where `gtk-theme=Fluent-round-Light`.
+
+The block is idempotent and can be re-run after any Fluent reinstall; `install.sh` overwrites the theme files and removes the patch.
+
+```bash
+for theme_dir in "$HOME"/.themes/Fluent-round*; do
+  [ -d "$theme_dir" ] || continue
+  for css in "$theme_dir"/gtk-{3.0,4.0}/gtk{,-dark}.css; do
+    [ -f "$css" ] || continue
+    if grep -qF 'Active-window accent border: 3px #0969C8' "$css"; then
+      continue
+    fi
+    case "$css" in
+      */gtk-3.0/*)
+        cat >> "$css" <<'EOF'
+
+/* =====================================================================
+ * Active-window accent border: 3px #0969C8 (added manually)
+ * ===================================================================== */
+decoration {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 16px 18px rgba(0, 0, 0, 0.15), 0 11px 23px rgba(0, 0, 0, 0.13), 0 0 0 3px #0969C8, 0 15px 30px transparent;
+  margin: 8px;
+}
+
+.maximized decoration, .fullscreen decoration, .tiled decoration,
+.tiled-top decoration, .tiled-right decoration,
+.tiled-bottom decoration, .tiled-left decoration {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 16px 18px rgba(0, 0, 0, 0.15), 0 11px 23px rgba(0, 0, 0, 0.13), 0 0 0 1px rgba(255, 255, 255, 0.12), 0 15px 30px transparent;
+  margin: 8px;
+}
+EOF
+        ;;
+      */gtk-4.0/*)
+        cat >> "$css" <<'EOF'
+
+/* =====================================================================
+ * Active-window accent border: 3px #0969C8 (added manually)
+ * Focused normal CSD windows only; backdrop/tiled/maximized rules above
+ * have higher specificity and are left unchanged.
+ * ===================================================================== */
+window.csd {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 16px 18px rgba(0, 0, 0, 0.15), 0 11px 23px rgba(0, 0, 0, 0.13), 0 0 0 3px #0969C8, 0 0 0 50px transparent;
+}
+EOF
+        ;;
+    esac
+  done
+done
+```
+
+Verify every GTK3/GTK4 Light and Dark sheet has exactly one copy:
+
+```bash
+grep -cF 'Active-window accent border: 3px #0969C8' \
+  ~/.themes/Fluent-round-{Light,Dark}/gtk-{3.0,4.0}/gtk{,-dark}.css
+```
+
+Each line should print `1`. This is a manual theme edit: re-run the block after step 2 rewrites the themes. Restart running GTK apps so they reload the CSS; the shell and non-GTK windows are handled by the step 9 extension.
+
 ## 3. Icon theme
 
 ```bash
@@ -1779,7 +1840,7 @@ Restart GTK/Chromium apps afterwards — they cache fonts and fontconfig state a
 
 ## 9. Active-window accent border — custom `focus-border` extension
 
-GNOME has no native focused-window border. This local extension draws a 3px `#0969C8` rounded border around the focused window for non-GTK apps only (GTK apps get the same border from Fluent's CSS; the Firefox family is skipped to avoid a double border). The border actor is stacked directly above the window group — below the taskbar, menus, overview, and notifications — and its drawing is clipped to the monitors' work areas, so it cannot paint over the Dash to Panel taskbar even when a window extends beneath it.
+GNOME has no native focused-window border. This local extension draws a 3px `#0969C8` rounded border around the focused window for non-GTK apps only (GTK apps get the same border from the Fluent CSS patched in step 2a; the Firefox family is skipped to avoid a double border). The border actor is stacked directly above the window group — below the taskbar, menus, overview, and notifications — and its drawing is clipped to the monitors' work areas, so it cannot paint over the Dash to Panel taskbar even when a window extends beneath it. Both Fluent Light and Dark carry the step 2a patch, so GTK windows keep the border in `dark`, `light`, and `mixed`.
 
 The extension UUID is `<FOCUS_BORDER_UUID>` (default `focus-border@win11.local`); substitute it in both paths and in `metadata.json`. This default contains no personal data — do not replace it with the user's username, email address, or hostname.
 
@@ -1793,7 +1854,7 @@ mkdir -p ~/.local/share/gnome-shell/extensions/<FOCUS_BORDER_UUID>
 {
   "uuid": "<FOCUS_BORDER_UUID>",
   "name": "Active Window Border (#0969C8)",
-  "description": "Draws a 3px #0969C8 border around the focused window for non-GTK apps (Chrome, VLC, Electron, Qt). GTK apps get the same border natively from the Fluent theme CSS.",
+  "description": "Draws a 3px #0969C8 border around the focused window for non-GTK apps (Chrome, VLC, Electron, Qt). GTK apps get the same border from the patched Fluent theme CSS (step 2a).",
   "shell-version": ["51"],
   "version": 3,
   "url": ""
@@ -2405,6 +2466,10 @@ fc-match 'Segoe UI Variable'
 ls ~/.local/share/icons/Win11/cursors | wc -l
 ls ~/.local/share/themes/Fluent-round-Dark
 
+# Focus border patch: each of the eight sheets must print 1
+grep -cF 'Active-window accent border: 3px #0969C8' \
+  ~/.themes/Fluent-round-{Light,Dark}/gtk-{3.0,4.0}/gtk{,-dark}.css
+
 systemctl --user is-active win11-taskbar-sync.service
 win11-taskbar-sync status
 ```
@@ -2424,7 +2489,7 @@ Visual checklist:
 - [ ] No hot-corner activation; no Activities overview at session start
 - [ ] Notifications bottom-right, sliding in from the right edge
 - [ ] `Super`-drag snaps windows; top-edge layout picker works
-- [ ] 3px `#0969C8` border on the focused non-GTK window; it never paints over the taskbar or menus (clipped to the work area)
+- [ ] 3px `#0969C8` border on the focused window — from the patched Fluent CSS (step 2a) for GTK apps, from the extension for non-GTK apps; the extension never paints over the taskbar or menus (clipped to the work area)
 - [ ] If step 8 ran: CJK text uses the correct regional font and is ~10% larger than Latin (YaHei/JhengHei/Malgun `… Scaled`; Yu Gothic stays unscaled unless added to step 8a)
 - [ ] Right-clicking an empty taskbar area shows "Mission Center"
 
@@ -2499,6 +2564,7 @@ Packages installed from the repos/AUR (`ttf-segoe-ui-variable`, `gnome-shell-ext
 - **GTK apps turn dark or lose the light Win11 icons in mixed mode:** the GTK side was switched too. Run `win11-theme mixed`; it keeps `gtk-theme=Fluent-round-Light`, `icon-theme=Win11` and `color-scheme=prefer-light`, with `gtk-application-prefer-dark-theme=0` in both `settings.ini` files. Restart the apps afterwards.
 - **A Chrome/Edge PWA shows the browser icon on the taskbar:** its desktop file still has the X11 `StartupWMClass=crx_<id>` instead of the Wayland app_id (`chrome-<app-id>-<Profile>` / `msedge-<app-id>-<Profile>`). Run `pwa-icon-fix` (step 7f) and close/reopen the PWA window — GNOME only re-evaluates the window→app association when the window is created. A custom non-`crx_` value is left alone; use `--force`. If the script reports no fix, a stale window is the likely cause, not the entry.
 - **Notification banners stay at the top:** Notification Banner Reloaded is `OUT_OF_DATE` (state 4) and inert. Re-apply the metadata bump and version-validation toggle from step 6, then confirm state 1.
+- **Focused GTK window has no blue border:** the Fluent theme patch from step 2a is missing, predates the app start, or only Dark was patched. Re-run the step 2a block (it is idempotent; `install.sh` wipes the patch), then restart the GTK app. `mixed`/`light` use `Fluent-round-Light`; the focus-border extension intentionally skips GTK windows.
 - **Accent border draws over the taskbar or menus:** the border actor must be stacked above `global.window_group`, not at the top of `Main.uiGroup`, and the repaint must be clipped to the monitors' work areas. Re-apply the step 9 code and log out/in — `set_child_above_sibling(this._border, null)` and an unclipped repaint are the old buggy form.
 - **GTK apps appear light:** check `gtk-application-prefer-dark-theme=1` in both `~/.config/gtk-{3.0,4.0}/settings.ini`, keep the `~/.local/share/themes` symlinks, and restart the apps (Chromium caches GTK colours at startup).
 - **Titlebar height did not change:** GTK apps read user CSS only at startup — restart them. Confirm `~/.config/gtk-4.0/gtk.css` imports `titlebar-size-gtk4.css` (`win11-titlebar` and `win11-theme` keep it; `win11-theme refresh` rewrites the wrapper) and that `~/.config/gtk-3.0/gtk.css` imports `titlebar-size-gtk3.css`. GTK3 cannot go below 40px — `GtkHeaderBar` enforces that floor even with `min-height: 0px`; the 32px bar applies to GTK4/libadwaita apps. `win11-titlebar default` restores the theme heights.

@@ -1,0 +1,16 @@
+[Unit]
+Description=Windows 11 per-display taskbar layout sync
+PartOf=graphical-session.target
+After=graphical-session.target
+# Mutter may not own the DisplayConfig name yet when the session starts.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/.local/bin/win11-taskbar-sync watch
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

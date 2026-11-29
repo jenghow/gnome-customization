@@ -2,7 +2,7 @@
 
 ## 9. Active-window accent border — custom `focus-border` extension
 
-GNOME has no native focused-window border. This local extension draws a 3px `#0969C8` rounded border around the focused window for non-GTK apps only (GTK apps get the same border from Fluent's CSS; the Firefox family is skipped to avoid a double border). The border actor is stacked directly above the window group — below the taskbar, menus, overview, and notifications — and its drawing is clipped to the monitors' work areas, so it cannot paint over the Dash to Panel taskbar even when a window extends beneath it.
+GNOME has no native focused-window border. This local extension draws a 3px `#0969C8` rounded border around the focused window for non-GTK apps only (GTK apps get the same border from the Fluent CSS patched in step 2a; the Firefox family is skipped to avoid a double border). The border actor is stacked directly above the window group — below the taskbar, menus, overview, and notifications — and its drawing is clipped to the monitors' work areas, so it cannot paint over the Dash to Panel taskbar even when a window extends beneath it. Both Fluent Light and Dark carry the step 2a patch, so GTK windows keep the border in `dark`, `light`, and `mixed`. Chromium-based browsers include their client-side shadow in the Wayland buffer, so the extension applies a 3px left / 2px top / 2px right / 4px bottom inset to Chrome/Chromium, Brave, Helium, Edge, Vivaldi, Opera, Yandex, Thorium, Iridium, and Slimjet, hugging the visible surface rather than the shadow's outer edge.
 
 The extension UUID is `<FOCUS_BORDER_UUID>` (default `focus-border@win11.local`); substitute it in both paths and in `metadata.json`. This default contains no personal data — do not replace it with the user's username, email address, or hostname.
 
@@ -16,7 +16,7 @@ mkdir -p ~/.local/share/gnome-shell/extensions/<FOCUS_BORDER_UUID>
 {
   "uuid": "<FOCUS_BORDER_UUID>",
   "name": "Active Window Border (#0969C8)",
-  "description": "Draws a 3px #0969C8 border around the focused window for non-GTK apps (Chrome, VLC, Electron, Qt). GTK apps get the same border natively from the Fluent theme CSS.",
+  "description": "Draws a 3px #0969C8 border around the focused window for non-GTK apps (Chrome, VLC, Electron, Qt). GTK apps get the same border from the patched Fluent theme CSS (step 2a).",
   "shell-version": ["51"],
   "version": 3,
   "url": ""
@@ -35,6 +35,16 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const BORDER_COLOR = '#0969C8';
 const BORDER_WIDTH = 3;
 const BORDER_RADIUS = 8;
+
+// Chromium-based browsers include their CSD shadow in the Wayland buffer, so
+// Meta's frame rect sits 3px left / 2px top / 2px right / 4px bottom outside
+// the visible surface. Inset the border so it hugs the window, not the shadow.
+// Covers Chrome/Chromium, Brave, Helium, Edge, Vivaldi, Opera, Yandex, Thorium,
+// Iridium, and Slimjet; add other Chromium-based class names to the regex.
+const CHROMIUM_INSETS = {left: 3, top: 2, right: 2, bottom: 4};
+const NO_INSETS = {left: 0, top: 0, right: 0, bottom: 0};
+const CHROMIUM_CLASS_RE =
+    /(chrome|chromium|brave|helium|msedge|microsoft[-.]edge|vivaldi|opera|yandex|thorium|iridium|slimjet)/i;
 
 function hexToRgb(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -200,6 +210,14 @@ export default class FocusBorderExtension extends Extension {
         ctx.stroke();
     }
 
+    _borderInsets(win) {
+        const names = [win.get_wm_class_instance(), win.get_wm_class()];
+        if (names.some(n => typeof n === 'string' &&
+                CHROMIUM_CLASS_RE.test(n)))
+            return CHROMIUM_INSETS;
+        return NO_INSETS;
+    }
+
     _sync() {
         if (!this._border)
             return;
@@ -214,16 +232,25 @@ export default class FocusBorderExtension extends Extension {
 
         // Expand the drawing area by the border width on every side. _draw()
         // strokes inside the actor's edge, so the 3px band lands just outside
-        // the window frame and never covers app content.
+        // the visible window surface. Chrome's Wayland buffer includes its CSD
+        // shadow, so inset the frame rect or the band floats 2-4px away.
         const rect = win.get_frame_rect();
+        const insets = this._borderInsets(win);
         const t = BORDER_WIDTH;
-        const w = rect.width + 2 * t;
-        const h = rect.height + 2 * t;
+        const x = rect.x + insets.left;
+        const y = rect.y + insets.top;
+        const w = rect.width - insets.left - insets.right + 2 * t;
+        const h = rect.height - insets.top - insets.bottom + 2 * t;
+
+        if (w <= 2 * t || h <= 2 * t) {
+            this._border.hide();
+            return;
+        }
 
         this._w = w;
         this._h = h;
-        this._x = rect.x - t;
-        this._y = rect.y - t;
+        this._x = x - t;
+        this._y = y - t;
         this._border.set_size(w, h);
         this._border.set_position(this._x, this._y);
         this._border.queue_repaint();

@@ -20,6 +20,7 @@ This file is the index. The guide is split into task-sized files under [`setup/`
 | 0 | [`00-system-packages.md`](setup/00-system-packages.md) | Repository packages; step 0a installs SF Pro Text from the AUR | install once |
 | 1 | [`01-aur-packages.md`](setup/01-aur-packages.md) | Remaining AUR packages; optional Windows 11 ISO font extraction | after step 0 |
 | 2 | [`02-gtk-theme.md`](setup/02-gtk-theme.md) | Fluent GTK theme (light + dark) | |
+| 2a | [`02-gtk-theme.md`](setup/02-gtk-theme.md) | Fluent GTK focus border (patched CSS) | part of step 2 |
 | 3 | [`03-icon-theme.md`](setup/03-icon-theme.md) | Win11 icon theme | |
 | 4 | [`04-theme-switcher.md`](setup/04-theme-switcher.md) | `win11-theme` mode switcher | |
 | 5 | [`05-wallpaper-cursors-start.md`](setup/05-wallpaper-cursors-start.md) | Bloom wallpapers, Windows cursors, Start logo | |

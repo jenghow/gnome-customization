@@ -1,0 +1,50 @@
+[← Setup index](../Windows11-GNOME51-Setup.md) · Step 11 — Log out, log in, verify
+
+## 11. Log out, log in, verify
+
+Log out and back in — Wayland requires it for the shell theme, Blur My Shell, and the custom extension. Then check the shell's own extension state (state 1 = ENABLED, 3 = ERROR, 4 = OUT_OF_DATE):
+
+```bash
+python3 -I - <<'PY'
+import gi
+gi.require_version('Gio', '2.0')
+from gi.repository import Gio
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+proxy = Gio.DBusProxy.new_sync(bus, Gio.DBusProxyFlags.NONE, None,
+    'org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell.Extensions', None)
+d = proxy.call_sync('ListExtensions', None, Gio.DBusCallFlags.NONE, -1, None).unpack()[0]
+for uuid in sorted(d):
+    i = d[uuid]
+    print(f"{uuid}  state={i.get('state')}  enabled={i.get('enabled')}")
+PY
+
+gsettings get org.gnome.desktop.interface gtk-theme
+gsettings get org.gnome.desktop.interface icon-theme
+gsettings get org.gnome.desktop.interface cursor-theme
+gsettings get org.gnome.desktop.interface font-name
+fc-match 'SF Pro Text'
+ls ~/.local/share/icons/Win11/cursors | wc -l
+ls ~/.local/share/themes/Fluent-round-Dark
+
+systemctl --user is-active win11-taskbar-sync.service
+win11-taskbar-sync status
+```
+
+Visual checklist:
+
+- [ ] Bottom 48px full-width taskbar on every display (or the single chosen display); Start centered immediately left of the app icons on **every** display and showing the blue Windows 11 logo; clock/tray/show-desktop on the right
+- [ ] Taskbar shows the Windows 11 acrylic tint (`#F3F3F3` light / `#202020` dark) with readable dark-on-light or light-on-dark clock and tray text
+- [ ] If `<THEME_MODE>` is `mixed`: taskbar and ArcMenu are dark with white text/icons, while Files/Settings windows and app icons stay light
+- [ ] `win11-taskbar-sync status` reports every detected display id seeded, and `systemctl --user is-active win11-taskbar-sync.service` prints `active`
+- [ ] Chrome/Edge PWA windows show their own icon on the taskbar, not the browser's (step 7f)
+- [ ] `Super` opens ArcMenu's Windows 11 layout (search, pinned grid, All Apps, power)
+- [ ] Dark Fluent styling in Files and Settings; Chromium's ⋮ menu and `chrome://settings` consistently dark (restart Chromium after theme changes)
+- [ ] SF Pro Text, Win11 app/folder icons, Win11 cursors, Bloom wallpaper, mica blur on panel and overview
+- [ ] Window buttons minimize/maximize/close on the right, Windows 11 style (flat, 46px, `#C42B1C` close hover) in GTK3/GTK4 apps
+- [ ] GTK4/libadwaita windows use the 32px Windows 11 caption bar (`win11-titlebar win11`); GTK3 apps cap at 40px; `win11-titlebar default` restores the theme heights
+- [ ] No hot-corner activation; no Activities overview at session start
+- [ ] Notifications bottom-right, sliding in from the right edge
+- [ ] `Super`-drag snaps windows; top-edge layout picker works
+- [ ] 3px `#0969C8` border on the focused non-GTK window; it never paints over the taskbar or menus (clipped to the work area)
+- [ ] If step 8 ran: CJK text uses the correct regional font and is ~20% larger than Latin in apps and browsers (YaHei/JhengHei/Malgun `… Scaled`; Yu Gothic stays unscaled unless added to step 8a)
+- [ ] Right-clicking an empty taskbar area shows "Mission Center"

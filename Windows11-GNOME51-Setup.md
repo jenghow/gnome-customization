@@ -1,6 +1,6 @@
 # Windows 11 Look for CachyOS / GNOME Shell 51 — Setup Instructions
 
-Turn a fresh CachyOS GNOME 51 (Wayland) desktop into a Windows 11-style environment: bottom 48px taskbar with Start centered next to the app icons, ArcMenu Start menu, Fluent light/dark themes, SF Pro Text, Win11 icons/cursors/Bloom wallpapers, mica blur, snap layouts, an accent border on the focused window, Windows 11 titlebar buttons with a 32px caption bar, and, optionally, CJK UI text scaled 20% larger than Latin.
+Turn a fresh CachyOS GNOME 51 (Wayland) desktop into a Windows 11-style environment: bottom 48px taskbar with Start centered next to the app icons, ArcMenu Start menu, Fluent light/dark themes, SF Pro Text, Win11 icons/cursors/Bloom wallpapers, mica blur, snap layouts, an accent border on the focused window, Windows 11 titlebar buttons with a 32px caption bar, and, optionally, CJK UI text scaled 15% larger than Latin.
 
 This file is the index. The guide is split into task-sized files under [`setup/`](setup/); load only the sections you need. Start with [`setup/front-matter.md`](setup/front-matter.md) for assumptions, placeholders and licensing, then run [`setup/preflight.md`](setup/preflight.md) before anything else.
 

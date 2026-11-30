@@ -26,11 +26,11 @@ The final three blocks handle apps that never request `<UI_FONT_FAMILY>` — bro
     <test name="family"><string><UI_FONT_FAMILY></string></test>
     <edit name="family" mode="append" binding="strong">
       <string>Yu Gothic UI</string>                   <!-- ja -->
-      <string>Malgun Gothic Scaled</string>           <!-- ko, +20% -->
+      <string>Malgun Gothic Scaled</string>           <!-- ko, +15% -->
       <string>Malgun Gothic</string>
-      <string>Microsoft YaHei UI Scaled</string>      <!-- zh-cn, +20% -->
+      <string>Microsoft YaHei UI Scaled</string>      <!-- zh-cn, +15% -->
       <string>Microsoft YaHei UI</string>
-      <string>Microsoft JhengHei UI Scaled</string>   <!-- zh-tw / zh-hk, +20% -->
+      <string>Microsoft JhengHei UI Scaled</string>   <!-- zh-tw / zh-hk, +15% -->
       <string>Microsoft JhengHei UI</string>
     </edit>
   </match>
@@ -76,11 +76,11 @@ The final three blocks handle apps that never request `<UI_FONT_FAMILY>` — bro
     <edit name="family" mode="append" binding="strong">
       <string>Noto Sans</string>
       <string>Yu Gothic UI</string>                   <!-- ja -->
-      <string>Malgun Gothic Scaled</string>           <!-- ko, +20% -->
+      <string>Malgun Gothic Scaled</string>           <!-- ko, +15% -->
       <string>Malgun Gothic</string>
-      <string>Microsoft YaHei UI Scaled</string>      <!-- zh-cn, +20% -->
+      <string>Microsoft YaHei UI Scaled</string>      <!-- zh-cn, +15% -->
       <string>Microsoft YaHei UI</string>
-      <string>Microsoft JhengHei UI Scaled</string>   <!-- zh-tw / zh-hk, +20% -->
+      <string>Microsoft JhengHei UI Scaled</string>   <!-- zh-tw / zh-hk, +15% -->
       <string>Microsoft JhengHei UI</string>
     </edit>
   </match>
@@ -99,4 +99,4 @@ fc-match 'sans-serif:lang=en:charset=41'               # Noto Sans — Latin gua
 
 Only run the charset checks for languages in `<CJK_LANGUAGES>`; `4e2d` is 中 (Chinese) and `d55c` is 한 (Korean). The last two checks use `lang=en` because that is what browsers pass to fontconfig for ordinary pages: the first must return the first family of the configured CJK stack (a `… Scaled` family when Chinese or Korean leads; `Yu Gothic UI` when Japanese leads), never `MS Gothic` or unscaled `Microsoft YaHei`; the second must keep a Latin font (`Noto Sans` in this example).
 
-Restart GTK/Chromium apps afterwards — they cache fonts and fontconfig state at startup. Fully restart browsers (`chrome://restart`, or quit and relaunch) so they re-read fontconfig, and log out/in for GNOME Shell. No `fc-cache -f` is needed for a config-only edit (8a already cached the new files). The design is exactly +20%; pixel snapping may round the rendered ink by a pixel depending on the display, so the visible gain is largest at larger sizes. Mixed Latin/CJK lines keep the Latin font's line height. If the UI font changes, update `<UI_FONT_FAMILY>` in both the `font-name` settings and the `<test name="family">` string.
+Restart GTK/Chromium apps afterwards — they cache fonts and fontconfig state at startup. Fully restart browsers (`chrome://restart`, or quit and relaunch) so they re-read fontconfig, and log out/in for GNOME Shell. No `fc-cache -f` is needed for a config-only edit (8a already cached the new files). The design is exactly +15%; pixel snapping may round the rendered ink by a pixel depending on the display, so the visible gain is largest at larger sizes. Mixed Latin/CJK lines keep the Latin font's line height. If the UI font changes, update `<UI_FONT_FAMILY>` in both the `font-name` settings and the `<test name="family">` string.

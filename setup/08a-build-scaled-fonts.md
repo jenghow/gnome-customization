@@ -1,22 +1,22 @@
 [← Setup index](../Windows11-GNOME51-Setup.md) · Step 8a — Build the scaled CJK fonts
 
-## 8. CJK fonts — regional fallback and +20% size (optional)
+## 8. CJK fonts — regional fallback and +15% size (optional)
 
 **LLM: run this section only when `<CJK_LANGUAGES>` is not `none`.** Use the languages and priority order collected in preflight P2. If the user does not need CJK UI text, skip to step 9.
 
-SF Pro Text has no CJK glyphs. Without a config, fontconfig's automatic fallback can pick a wrong-region CJK font. This step pins the preferred Windows UI font for each selected language and makes CJK glyphs 20% larger than Latin. The enlargement is done by scaling the font files: fontconfig/Pango apply one size per text run, and per-family `size`/`matrix` edits are silently ignored by GTK apps, so a setting cannot do it.
+SF Pro Text has no CJK glyphs. Without a config, fontconfig's automatic fallback can pick a wrong-region CJK font. This step pins the preferred Windows UI font for each selected language and makes CJK glyphs 15% larger than Latin. The enlargement is done by scaling the font files: fontconfig/Pango apply one size per text run, and per-family `size`/`matrix` edits are silently ignored by GTK apps, so a setting cannot do it.
 
 The fallback requires the matching Microsoft fonts — Microsoft YaHei UI (zh-Hans), JhengHei UI (zh-Hant), Yu Gothic UI (ja), Malgun Gothic (ko) — installed by the ISO font route in step 1. Missing fonts are skipped. The Apple font package does not include them; with `<FONT_ROUTE>=aur`, use the ISO route or skip this section.
 
 ### 8a. Build the scaled CJK fonts
 
-Builds user-local `Microsoft YaHei UI Scaled`, `Microsoft JhengHei UI Scaled`, and `Malgun Gothic Scaled` families (Regular/Bold/Light, or Semilight for Malgun) into `~/.local/share/fonts/microsoft/scaled`; the originals stay untouched. `SCALE = 1.20` at the top of the script is the tuning knob. The `JOBS` list covers zh-Hans (YaHei), zh-Hant (JhengHei), and ko (Malgun); Yu Gothic (ja) is not scaled. Keep only the jobs for the user's selected languages, or leave the list intact — unreferenced families are harmless. To scale Yu Gothic, add its `Yu Gothic UI` faces to `JOBS` (pick the `Yu Gothic UI` face, not the plain `Yu Gothic` one).
+Builds user-local `Microsoft YaHei UI Scaled`, `Microsoft JhengHei UI Scaled`, and `Malgun Gothic Scaled` families (Regular/Bold/Light, or Semilight for Malgun) into `~/.local/share/fonts/microsoft/scaled`; the originals stay untouched. `SCALE = 1.15` at the top of the script is the tuning knob. The `JOBS` list covers zh-Hans (YaHei), zh-Hant (JhengHei), and ko (Malgun); Yu Gothic (ja) is not scaled. Keep only the jobs for the user's selected languages, or leave the list intact — unreferenced families are harmless. To scale Yu Gothic, add its `Yu Gothic UI` faces to `JOBS` (pick the `Yu Gothic UI` face, not the plain `Yu Gothic` one).
 
 ```bash
 mkdir -p ~/.local/share/win11-fontscale
 cat > ~/.local/share/win11-fontscale/build_scaled_cjk.py <<'PY'
 #!/usr/bin/env python3
-"""Build +20% scaled derivatives of the Windows CJK UI fonts.
+"""Build +15% scaled derivatives of the Windows CJK UI fonts.
 
 Technique: scale_upem() multiplies every outline/metric (and unitsPerEm) by
 factor f; resetting head.unitsPerEm back to the original value leaves the
@@ -32,7 +32,7 @@ from fontTools.misc.fixedTools import otRound
 
 SRC = os.path.expanduser('~/.local/share/fonts/microsoft')
 OUT = os.path.join(SRC, 'scaled')
-SCALE = 1.20
+SCALE = 1.15
 SUFFIX = ' Scaled'
 PS_SUFFIX = 'Scaled'
 

@@ -50,5 +50,5 @@ Visual checklist:
 - [ ] Notifications bottom-right, sliding in from the right edge
 - [ ] `Super`-drag snaps windows; top-edge layout picker works
 - [ ] 3px `#0969C8` border on the focused window — from the patched Fluent CSS (step 2a) for GTK apps, from the extension for non-GTK apps; the extension never paints over the taskbar or menus (clipped to the work area)
-- [ ] If step 8 ran: CJK text uses the correct regional font and is ~20% larger than Latin in apps and browsers (YaHei/JhengHei/Malgun `… Scaled`; Yu Gothic stays unscaled unless added to step 8a)
+- [ ] If step 8 ran: CJK text uses the correct regional font and is ~15% larger than Latin in apps and browsers (YaHei/JhengHei/Malgun `… Scaled`; Yu Gothic stays unscaled unless added to step 8a)
 - [ ] Right-clicking an empty taskbar area shows "Mission Center"

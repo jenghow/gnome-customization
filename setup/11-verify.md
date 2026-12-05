@@ -37,6 +37,7 @@ win11-taskbar-sync status
 Visual checklist:
 
 - [ ] Bottom 48px full-width taskbar on every display (or the single chosen display); Start centered immediately left of the app icons on **every** display and showing the blue Windows 11 logo; clock/tray/show-desktop on the right
+- [ ] Taskbar clock is stacked on every display — the date above the time (e.g. `Sat, Dec 5` in the smaller line over `1:47 PM`), not a single line; 12/24h, seconds and time-only mode follow GNOME Settings
 - [ ] Taskbar shows the Windows 11 acrylic tint (`#F3F3F3` light / `#202020` dark) with readable dark-on-light or light-on-dark clock and tray text
 - [ ] If `<THEME_MODE>` is `mixed`: taskbar and ArcMenu are dark with white text/icons, while Files/Settings windows and app icons stay light
 - [ ] `win11-taskbar-sync status` reports every detected display id seeded, and `systemctl --user is-active win11-taskbar-sync.service` prints `active`
@@ -51,4 +52,5 @@ Visual checklist:
 - [ ] `Super`-drag snaps windows; top-edge layout picker works
 - [ ] 3px `#0969C8` border on the focused window — from the patched Fluent CSS (step 2a) for GTK apps, from the extension for non-GTK apps; the extension never paints over the taskbar or menus (clipped to the work area)
 - [ ] If step 8 ran: CJK text uses the correct regional font and is ~15% larger than Latin in apps and browsers (YaHei/JhengHei/Malgun `… Scaled`; Yu Gothic stays unscaled unless added to step 8a)
+- [ ] If Flatpak/Flathub apps are used: their text uses the configured fonts, not a fallback Hiragino face (step 0a.1 applied); apps that need the 8b CJK rules have the copied `fonts.conf` and were restarted
 - [ ] Right-clicking an empty taskbar area shows "Mission Center"

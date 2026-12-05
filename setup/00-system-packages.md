@@ -32,3 +32,40 @@ fc-match 'SF Pro Text'    # must print an "SF Pro Text" family
 ```
 
 The package provides Apple's SF Pro Text/Display families among the macOS Sequoia system fonts. Step 7a sets it at 10 as the interface and document font; step 8b keys the CJK fallback on the exact `SF Pro Text` string.
+
+### 0a.1 System-wide Flatpak font-cache fix (sudo)
+
+`macos-sequoia-fonts` hides its private macOS faces by deleting their family names at font-cache **scan** time (`90-macos-sequoia-internal.conf`). Flatpak apps reuse the host-built font cache but do not load that rule, so those faces end up with an **empty family**; fontconfig then treats an empty family as a perfect match for every font request, and every Flatpak app renders all text in Apple's hidden Hiragino face. Fix the shared cache once — it covers every current and future Flathub app. **LLM: ask the user to run this block themselves — it needs sudo; never run it for them. Wait for confirmation, then verify.**
+
+```bash
+sudo tee /etc/fonts/conf.d/99-macos-sequoia-flatpak-fontfix.conf >/dev/null <<'EOF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <!-- macos-sequoia-fonts deletes hidden Apple face families at scan time in
+       90-macos-sequoia-internal.conf. Flatpak sandboxes do not run those scan
+       rules but reuse the host-built caches, so those faces end up with an
+       empty family; fontconfig then treats an empty family as a perfect match
+       for every request. Give every face in this tree a non-empty family so
+       the shared host caches are safe for sandboxed apps. -->
+  <match target="scan">
+    <test name="file" compare="contains"><string>/usr/share/fonts/macos-sequoia/</string></test>
+    <edit name="family" mode="append" binding="weak"><string>Hidden Apple UI</string></edit>
+  </match>
+</fontconfig>
+EOF
+sudo fc-cache -f /usr/share/fonts/macos-sequoia
+```
+
+- The drop-in is read only by host fontconfig; Flatpak apps never read it. It works through the **cache**: every host scan now records a non-empty family for the hidden faces, and the sandboxes reuse that metadata.
+- It sorts after `90-macos-sequoia-internal.conf` (`99` > `90`) and survives `macos-sequoia-fonts` updates. Re-run `sudo fc-cache -f /usr/share/fonts/macos-sequoia` after updating the font package.
+- Side effect: font pickers show one extra `Hidden Apple UI` family (covering all Apple faces). Nothing requests it, so rendering is unchanged.
+
+Verify (no sudo):
+
+```bash
+fc-cat /var/cache/fontconfig/*-le64.cache-* 2>/dev/null \
+  | grep -m1 '"HiraginoSans-W4.ttc" 1'
+```
+
+The entry must contain `Hidden Apple UI`; if it starts with an empty family (`"HiraginoSans-W4.ttc" 1 ":familylang=…`), the rebuild did not apply the drop-in. Restart any Flatpak app that was already running so it picks up the new cache.

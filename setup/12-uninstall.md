@@ -11,7 +11,8 @@ for e in arcmenu@arcmenu.com dash-to-panel@jderose9.github.com \
          appindicatorsupport@rgcjonas.gmail.com tilingshell@ferrarodomenico.com; do
   gnome-extensions uninstall "$e" 2>/dev/null || true
 done
-rm -rf ~/.local/share/gnome-shell/extensions/<FOCUS_BORDER_UUID>
+rm -rf ~/.local/share/gnome-shell/extensions/<FOCUS_BORDER_UUID> \
+       ~/.local/share/gnome-shell/extensions/<STACKED_CLOCK_UUID>
 
 # PWA icon fixer
 systemctl --user disable --now pwa-icon-fix.path 2>/dev/null || true
@@ -55,6 +56,19 @@ gsettings reset org.gnome.desktop.wm.preferences button-layout
 gsettings reset org.gnome.desktop.background picture-uri
 gsettings reset org.gnome.desktop.background picture-uri-dark
 gsettings reset org.gnome.desktop.screensaver picture-uri
+```
+
+Also revert the system-wide Flatpak font-cache drop-in from step 0a.1 (sudo; the LLM must ask the user to run it):
+
+```bash
+sudo rm -f /etc/fonts/conf.d/99-macos-sequoia-flatpak-fontfix.conf
+sudo fc-cache -f
+```
+
+Remove the per-app fontconfig copies from step 8b (and any older Hiragino workaround files in the same place):
+
+```bash
+rm -f ~/.var/app/*/config/fontconfig/fonts.conf
 ```
 
 Packages installed from the repos/AUR (`macos-sequoia-fonts`, `gnome-shell-extension-blur-my-shell`, `win2xcur`, `python-fonttools`, …) can be removed with `paru -Rns` / `pacman -Rns` if no longer wanted.

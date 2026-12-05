@@ -99,4 +99,32 @@ fc-match 'sans-serif:lang=en:charset=41'               # Noto Sans — Latin gua
 
 Only run the charset checks for languages in `<CJK_LANGUAGES>`; `4e2d` is 中 (Chinese) and `d55c` is 한 (Korean). The last two checks use `lang=en` because that is what browsers pass to fontconfig for ordinary pages: the first must return the first family of the configured CJK stack (a `… Scaled` family when Chinese or Korean leads; `Yu Gothic UI` when Japanese leads), never `MS Gothic` or unscaled `Microsoft YaHei`; the second must keep a Latin font (`Noto Sans` in this example).
 
+#### Flatpak / Flathub apps
+
+Flatpak sandboxes do not read `~/.config/fontconfig/fonts.conf`: fontconfig uses the app's own `$XDG_CONFIG_HOME` (`~/.var/app/<app-id>/config/fontconfig/`), and the host `~/.config` directory is invisible inside the sandbox. So the rules above (including the `<UI_FONT_FAMILY>` anchor) apply only to non-Flatpak apps. Two separate things are needed:
+
+1. **Shared font cache — required, sudo:** apply step 0a.1. Without it, Flatpak font matching can collapse to Apple's hidden Hiragino face (see troubleshooting). It fixes every current and future Flathub app at once.
+2. **These CJK rules inside a Flatpak app — optional:** copy the resolved config into the app's config directory and restart it. Use a copy, not a symlink, because the host `~/.config` path does not exist in the sandbox:
+
+```bash
+# one app
+mkdir -p ~/.var/app/<app-id>/config/fontconfig
+cp ~/.config/fontconfig/fonts.conf ~/.var/app/<app-id>/config/fontconfig/fonts.conf
+
+# or every installed Flatpak app
+for d in ~/.var/app/*/config; do
+  [ -d "$d" ] || continue
+  mkdir -p "$d/fontconfig"
+  cp ~/.config/fontconfig/fonts.conf "$d/fontconfig/fonts.conf"
+done
+```
+
+Re-copy after editing the host file, and re-run the loop after installing a new Flatpak app — otherwise that app uses the runtime's default fontconfig. If an app already has a `fonts.conf` there (for example an older per-app workaround for the Hiragino problem), replace it with this copy; with step 0a.1 in place that workaround is unnecessary. Verify inside the sandbox (replace `<app-id>` with an installed app; skip if its runtime has no shell or `fc-match`):
+
+```bash
+flatpak run --command=sh <app-id> -c 'fc-match "sans-serif:lang=en:charset=4e2d"'
+```
+
+It must return the first family of the configured CJK stack, matching the host check above. Restart the app after copying.
+
 Restart GTK/Chromium apps afterwards — they cache fonts and fontconfig state at startup. Fully restart browsers (`chrome://restart`, or quit and relaunch) so they re-read fontconfig, and log out/in for GNOME Shell. No `fc-cache -f` is needed for a config-only edit (8a already cached the new files). The design is exactly +15%; pixel snapping may round the rendered ink by a pixel depending on the display, so the visible gain is largest at larger sizes. Mixed Latin/CJK lines keep the Latin font's line height. If the UI font changes, update `<UI_FONT_FAMILY>` in both the `font-name` settings and the `<test name="family">` string.

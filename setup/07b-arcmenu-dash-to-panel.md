@@ -88,7 +88,7 @@ dconf write /org/gnome/shell/extensions/dash-to-panel/dot-style-unfocused "'METR
 
 #### Taskbar acrylic tint
 
-`win11-theme` (step 4) gives the taskbar the Windows 11 acrylic tint on every switch: `#F3F3F3` at 95% opacity in light mode, `#202020` at 95% in dark and mixed. It also sets these Blur My Shell keys:
+`win11-theme` (step 4) gives the taskbar the Windows 11 acrylic tint on every switch: `#F3F3F3` in light mode, `#202020` in dark and mixed, at 95% opacity by default. It also sets these Blur My Shell keys:
 
 - `panel override-background false` — required. With it on, BMS adds its `light-panel` class; under the light shell theme Fluent applies `color: rgba(255, 255, 255, 0.7) !important` to every panel button, i.e. white clock/tray text on a light taskbar. Dash to Panel's inline background beats the class anyway, so the class only breaks the text.
 - `panel pipeline-auto-mode true` — otherwise every mode uses BMS's default pipeline, which multiplies the blurred backdrop's brightness by 0.6. The light pipeline uses brightness 1.0 plus a white overlay.
@@ -96,7 +96,16 @@ dconf write /org/gnome/shell/extensions/dash-to-panel/dot-style-unfocused "'METR
 
 In mixed mode the shell theme is Fluent Dark, so the panel text and status icons are white from the theme while GTK apps, titlebars and the Win11 app icons remain light. The rest of the shell chrome (date/system menus, notifications) follows the dark shell theme.
 
-At 0.95 opacity the taskbar is nearly opaque, like Windows 11 acrylic over a dark wallpaper; over the light Bloom wallpaper it stays close to `#F3F3F3`. Lower `trans-panel-opacity` to 0.90 for more wallpaper colour, or raise it to 1.0 for a solid taskbar. These keys are written by `win11-theme`, so switch modes with that instead of editing them directly.
+At the default 0.95 the taskbar is nearly opaque; over the light Bloom wallpaper it stays close to `#F3F3F3`. Lower it for a stronger acrylic effect — at `0.80` noticeably more of the blurred wallpaper shows through while the tint still keeps the clock and tray legible; `1.0` gives a solid taskbar.
+
+`win11-theme` rewrites these keys on every switch, so set the opacity in `~/.config/win11/panel-opacity` instead of editing `trans-panel-opacity` directly, then rerun the active mode:
+
+```bash
+# 80% tint for a stronger acrylic effect
+mkdir -p ~/.config/win11
+echo 0.80 > ~/.config/win11/panel-opacity
+win11-theme mixed    # or dark / light
+```
 
 Display choices:
 
@@ -107,4 +116,4 @@ Display choices:
 - **Different layout per display:** set `panel-element-positions-monitors-sync` to `false`, then adjust each display in Dash to Panel preferences.
 - **Added or rearranged displays later:** the automatic sync service in step 7g seeds a new display id within about a second; the manual block above is only the initial seed or a fallback.
 
-Panel position changes apply live.
+Panel position changes apply live. The clock is still a single line at this point; step 7h replaces it with the two-line Windows 11 layout.

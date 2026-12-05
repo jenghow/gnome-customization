@@ -94,18 +94,33 @@ if gsettings writable org.gnome.shell.extensions.blur-my-shell.panel override-ba
   gsettings set org.gnome.shell.extensions.blur-my-shell.panel pipeline-auto-mode true
   gsettings set org.gnome.shell.extensions.blur-my-shell.popup override-background "$POPUP_BG"
 fi
+
+# Taskbar opacity (0–1). 0.95 keeps the acrylic tint nearly opaque; 0.80
+# shows markedly more of the blurred wallpaper. Override it without editing
+# this script by writing one number to ~/.config/win11/panel-opacity.
+PANEL_OPACITY=0.95
+if [ -s "$HOME/.config/win11/panel-opacity" ]; then
+  PANEL_OPACITY="$(<"$HOME/.config/win11/panel-opacity")"
+  PANEL_OPACITY="${PANEL_OPACITY//[[:space:]]/}"
+fi
+if [[ ! "$PANEL_OPACITY" =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]]; then
+  echo "Invalid panel opacity '$PANEL_OPACITY' (use a number from 0 to 1)." >&2
+  exit 1
+fi
 dconf write /org/gnome/shell/extensions/dash-to-panel/trans-use-custom-bg true
 dconf write /org/gnome/shell/extensions/dash-to-panel/trans-bg-color "'$TASKBAR_TINT'"
 dconf write /org/gnome/shell/extensions/dash-to-panel/trans-use-custom-opacity true
-dconf write /org/gnome/shell/extensions/dash-to-panel/trans-panel-opacity 0.95
+dconf write /org/gnome/shell/extensions/dash-to-panel/trans-panel-opacity "$PANEL_OPACITY"
 
-echo "Switched to $MODE. Restart GTK apps; if the shell chrome did not update, log out and back in."
+echo "Switched to $MODE. Shell/taskbar update live; restart running GTK4 (Files, Settings, Calculator) and Chromium/Electron apps to apply. No logout needed."
 EOF
 chmod +x ~/.local/bin/win11-theme
 win11-theme <THEME_MODE>    # dark | light | mixed
 ```
 
-Restart already-running GTK apps (Chromium, Files, Settings) after switching; they cache GTK colours at startup.
+Restart already-running GTK4/libadwaita apps (Files, Settings, Calculator, Text Editor) and Chromium/Electron apps after switching: they load the GTK palette and the generated user CSS once at startup. The shell, taskbar and GTK3 apps restyle live — no logout is needed.
+
+The taskbar tint opacity is 0.95 by default. To make it more transparent (for example `0.80`), write the number to `~/.config/win11/panel-opacity`; `win11-theme` reads it on every switch, so the value survives mode changes.
 
 Mode summary:
 
@@ -115,4 +130,4 @@ Mode summary:
 
 In `mixed` mode Blur My Shell's popup background override is turned off. Blur My Shell picks its popup style from `color-scheme`, which stays `prefer-light`, so leaving it on would paint ArcMenu and the other shell menus white over the dark shell theme. `light`/`dark` keep the override on.
 
-The shell theme normally reloads live (user-theme calls `Main.loadTheme()`); if the panel or menus keep their old colours, log out and back in.
+The shell theme reloads live (user-theme calls `Main.loadTheme()`), so the panel, taskbar and shell menus switch immediately — no logout is needed. Only apps that cached the old palette (see above) need restarting.

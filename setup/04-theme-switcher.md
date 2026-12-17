@@ -10,7 +10,10 @@ cat > ~/.local/bin/win11-theme <<'EOF'
 #!/usr/bin/env bash
 # Win11 look switcher: flips color-scheme, GTK/shell/icon themes, the GTK3/4
 # settings.ini overrides, and the GTK4 user-CSS wrapper in one step.
-# Usage: win11-theme dark|light|mixed
+# Usage:
+#   win11-theme dark|light|mixed          switch the theme mode
+#   win11-theme border [COLOR]            set (or print) the focus-border color
+#   win11-theme --border-color COLOR      option-form alias for border COLOR
 set -euo pipefail
 
 # GTK4 always loads ~/.config/gtk-4.0/gtk.css at user-CSS priority and does
@@ -43,6 +46,26 @@ if [ "${1:-}" = refresh ]; then
   exit 0
 fi
 
+# Focus-border color management (delegated to win11-focus-border from step 2a).
+case "${1:-}" in
+  border|--border-color)
+    FOCUS_BORDER="$HOME/.local/bin/win11-focus-border"
+    if [ ! -x "$FOCUS_BORDER" ]; then
+      echo "win11-focus-border is missing; run step 2a first." >&2
+      exit 1
+    fi
+    if [ "$1" = border ]; then
+      case "$#" in
+        1) exec "$FOCUS_BORDER" --show ;;
+        2) exec "$FOCUS_BORDER" --color "$2" ;;
+        *) echo "Usage: win11-theme border [COLOR]" >&2; exit 1 ;;
+      esac
+    fi
+    [ "$#" -eq 2 ] || { echo "Usage: win11-theme --border-color COLOR" >&2; exit 1; }
+    exec "$FOCUS_BORDER" --color "$2"
+    ;;
+esac
+
 MODE="${1:-}"
 case "$MODE" in
   dark)
@@ -61,7 +84,8 @@ case "$MODE" in
     ICONS='Win11'; PREFER='0'; VARIANT='Light'; TASKBAR_TINT='#202020'
     POPUP_BG='false' ;;
   *)
-    echo "Usage: win11-theme dark|light|mixed" >&2; exit 1 ;;
+    echo "Usage: win11-theme dark|light|mixed | border [COLOR] | --border-color COLOR" >&2
+    exit 1 ;;
 esac
 
 # GTK3/GTK4 treat settings.ini as authoritative and it overrides
@@ -112,15 +136,32 @@ dconf write /org/gnome/shell/extensions/dash-to-panel/trans-bg-color "'$TASKBAR_
 dconf write /org/gnome/shell/extensions/dash-to-panel/trans-use-custom-opacity true
 dconf write /org/gnome/shell/extensions/dash-to-panel/trans-panel-opacity "$PANEL_OPACITY"
 
+# Re-apply the configured focus-border color to the Fluent CSS in case the
+# themes were reinstalled since the last run.
+if [ -x "$HOME/.local/bin/win11-focus-border" ]; then
+  "$HOME/.local/bin/win11-focus-border" >/dev/null || \
+    echo "warning: focus-border CSS not refreshed" >&2
+fi
+
 echo "Switched to $MODE. Shell/taskbar update live; restart running GTK4 (Files, Settings, Calculator) and Chromium/Electron apps to apply. No logout needed."
 EOF
 chmod +x ~/.local/bin/win11-theme
 win11-theme <THEME_MODE>    # dark | light | mixed
+# Optional: set a non-default focus-border color (see below; quote the '#')
+win11-theme border '<FOCUS_BORDER_COLOR>'    # default #0969C8
 ```
 
 Restart already-running GTK4/libadwaita apps (Files, Settings, Calculator, Text Editor) and Chromium/Electron apps after switching: they load the GTK palette and the generated user CSS once at startup. The shell, taskbar and GTK3 apps restyle live — no logout is needed.
 
 The taskbar tint opacity is 0.95 by default. To make it more transparent (for example `0.80`), write the number to `~/.config/win11/panel-opacity`; `win11-theme` reads it on every switch, so the value survives mode changes.
+
+Focus-border color (independent of the mode, default `#0969C8`):
+
+- `win11-theme border '#7B2FF7'` validates the color, saves it to `~/.config/win11/border-color`, and rewrites the managed block in every Fluent-round GTK3/GTK4 sheet via `win11-focus-border` (step 2a). `win11-theme --border-color '#7B2FF7'` is an alias; `win11-theme border` prints the resolved color only.
+- Quote the `#`: `win11-theme border #7B2FF7` is a shell comment (the helper just prints the current color). Bare `7B2FF7` is also accepted. Inputs may be `#RGB` or `#RRGGBB` and are normalized to uppercase 6-digit; alpha (`#RRGGBBAA`) is not supported. Invalid input exits non-zero and leaves both the config and the CSS untouched.
+- Non-GTK windows (extension, step 9) pick up a color change live within about a second. GTK apps read the theme CSS only at startup, so restart them to apply the new border color.
+- `dark`, `light`, and `mixed` re-apply the persisted color to the theme sheets on every switch, so the color survives mode changes and Fluent reinstalls. The color is separate from the mode; `win11-theme dark --border-color …` is not supported — run the two commands separately.
+- `rm ~/.config/win11/border-color` reverts to the default; run `win11-focus-border` (or `win11-theme border '#0969C8'`) afterwards to rewrite the GTK CSS.
 
 Mode summary:
 

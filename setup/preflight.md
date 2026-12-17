@@ -18,7 +18,7 @@ Continue only for CachyOS (or Arch with the CachyOS/Arch repositories) running G
 
 ### P2. Collect the user inputs
 
-Ask the user for `<THEME_MODE>`, `<CJK_LANGUAGES>`, `<FONT_ROUTE>`, `<INSTALL_MISSION_CENTER>`, and `<INSTALL_PWA_FIX>`, using the defaults in the table. Ask for `<WINDOWS_ISO_PATH>` only when the ISO font route is chosen. Do not ask for, derive, or write the user's username, email address, or hostname into the document or into `<FOCUS_BORDER_UUID>`.
+Ask the user for `<THEME_MODE>`, `<CJK_LANGUAGES>`, `<FONT_ROUTE>`, `<INSTALL_MISSION_CENTER>`, and `<INSTALL_PWA_FIX>`, using the defaults in the table. Ask for `<WINDOWS_ISO_PATH>` only when the ISO font route is chosen. Optionally ask for `<FOCUS_BORDER_COLOR>` only if the user wants a non-default focus-border color (default `#0969C8`). Do not ask for, derive, or write the user's username, email address, or hostname into the document or into `<FOCUS_BORDER_UUID>`.
 
 ### P3. Check packages and tools (read-only)
 

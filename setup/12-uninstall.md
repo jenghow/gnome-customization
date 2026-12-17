@@ -40,7 +40,7 @@ rm -rf ~/.config/win11 ~/.config/gtk-4.0/assets
 rm -f ~/.config/gtk-4.0/gtk.css ~/.config/gtk-4.0/gtk-dark.css
 rm -f ~/.config/gtk-3.0/gtk.css ~/.config/gtk-3.0/settings.ini ~/.config/gtk-4.0/settings.ini
 rm -f ~/.config/fontconfig/fonts.conf
-rm -f ~/.local/bin/win11-theme ~/.local/bin/win11-titlebar
+rm -f ~/.local/bin/win11-theme ~/.local/bin/win11-titlebar ~/.local/bin/win11-focus-border
 # optional: rm -rf ~/Pictures/Wallpapers/Win11 ~/msfonts-work ~/.local/share/fonts/microsoft
 
 # Desktop settings back to defaults

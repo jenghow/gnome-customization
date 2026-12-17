@@ -2,7 +2,7 @@
 
 ## 9. Active-window accent border — custom `focus-border` extension
 
-GNOME has no native focused-window border. This local extension draws a 3px `#0969C8` rounded border around the focused window for non-GTK apps only (GTK apps get the same border from the Fluent CSS patched in step 2a; the Firefox family is skipped to avoid a double border). The border actor is stacked directly above the window group — below the taskbar, menus, overview, and notifications — and its drawing is clipped to the monitors' work areas, so it cannot paint over the Dash to Panel taskbar even when a window extends beneath it. Both Fluent Light and Dark carry the step 2a patch, so GTK windows keep the border in `dark`, `light`, and `mixed`. Chromium-based browsers include their client-side shadow in the Wayland buffer, so the extension applies a 3px left / 2px top / 2px right / 4px bottom inset to Chrome/Chromium, Brave, Helium, Edge, Vivaldi, Opera, Yandex, Thorium, Iridium, and Slimjet, hugging the visible surface rather than the shadow's outer edge.
+GNOME has no native focused-window border. This local extension draws a 3px rounded border around the focused window for non-GTK apps only, using the color configured in `~/.config/win11/border-color` (default `#0969C8`; set it with `win11-theme border '#RRGGBB'` in step 4). GTK apps get the same border from the Fluent CSS patched in step 2a; the Firefox family is skipped to avoid a double border. The border actor is stacked directly above the window group — below the taskbar, menus, overview, and notifications — and its drawing is clipped to the monitors' work areas, so it cannot paint over the Dash to Panel taskbar even when a window extends beneath it. Both Fluent Light and Dark carry the step 2a patch, so GTK windows keep the border in `dark`, `light`, and `mixed`. The extension draws around Meta's frame rectangle, which is the visible window edge and already excludes client-side shadows (including Chrome's Wayland CSD shadow), so the border hugs Chrome and other Chromium-based apps as well as VLC/Electron/Qt windows without per-app insets.
 
 The extension UUID is `<FOCUS_BORDER_UUID>` (default `focus-border@win11.local`); substitute it in both paths and in `metadata.json`. This default contains no personal data — do not replace it with the user's username, email address, or hostname.
 
@@ -15,10 +15,10 @@ mkdir -p ~/.local/share/gnome-shell/extensions/<FOCUS_BORDER_UUID>
 ```json
 {
   "uuid": "<FOCUS_BORDER_UUID>",
-  "name": "Active Window Border (#0969C8)",
-  "description": "Draws a 3px #0969C8 border around the focused window for non-GTK apps (Chrome, VLC, Electron, Qt). GTK apps get the same border from the patched Fluent theme CSS (step 2a).",
+  "name": "Active Window Border",
+  "description": "Draws a 3px focus border around the focused window for non-GTK apps (Chrome, VLC, Electron, Qt), using the color configured in ~/.config/win11/border-color. GTK apps get the same border from the patched Fluent theme CSS (step 2a).",
   "shell-version": ["51"],
-  "version": 3,
+  "version": 4,
   "url": ""
 }
 ```
@@ -26,31 +26,36 @@ mkdir -p ~/.local/share/gnome-shell/extensions/<FOCUS_BORDER_UUID>
 `~/.local/share/gnome-shell/extensions/<FOCUS_BORDER_UUID>/extension.js`:
 
 ```js
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const BORDER_COLOR = '#0969C8';
+const DEFAULT_BORDER_COLOR = '#0969C8';
 const BORDER_WIDTH = 3;
 const BORDER_RADIUS = 8;
+const BORDER_COLOR_FILENAME = 'border-color';
 
-// Chromium-based browsers include their CSD shadow in the Wayland buffer, so
-// Meta's frame rect sits 3px left / 2px top / 2px right / 4px bottom outside
-// the visible surface. Inset the border so it hugs the window, not the shadow.
-// Covers Chrome/Chromium, Brave, Helium, Edge, Vivaldi, Opera, Yandex, Thorium,
-// Iridium, and Slimjet; add other Chromium-based class names to the regex.
-const CHROMIUM_INSETS = {left: 3, top: 2, right: 2, bottom: 4};
-const NO_INSETS = {left: 0, top: 0, right: 0, bottom: 0};
-const CHROMIUM_CLASS_RE =
-    /(chrome|chromium|brave|helium|msedge|microsoft[-.]edge|vivaldi|opera|yandex|thorium|iridium|slimjet)/i;
-
-function hexToRgb(hex) {
-    const n = parseInt(hex.slice(1), 16);
+// '#RGB' or '#RRGGBB' (leading '#' optional) -> [r, g, b], or null.
+function parseColor(text) {
+    const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim());
+    if (!match)
+        return null;
+    let hex = match[1].toLowerCase();
+    if (hex.length === 3)
+        hex = hex.split('').map(ch => ch + ch).join('');
+    const n = parseInt(hex, 16);
     return [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
 }
-const [CR, CG, CB] = hexToRgb(BORDER_COLOR);
+
+const DEFAULT_RGB = parseColor(DEFAULT_BORDER_COLOR);
+const BORDER_COLOR_PATH = GLib.build_filenamev([
+    GLib.get_user_config_dir(), 'win11', BORDER_COLOR_FILENAME,
+]);
+const BORDER_COLOR_DIR = GLib.path_get_dirname(BORDER_COLOR_PATH);
 
 // GTK-decorated but not GtkApplication windows — skip to avoid a double border.
 const SKIP_WM_CLASSES = new Set([
@@ -66,6 +71,11 @@ export default class FocusBorderExtension extends Extension {
         this._h = 0;
         this._x = 0;
         this._y = 0;
+        this._warned = new Set();
+        this._rgb = this._readColor();
+        this._colorMonitor = null;
+        this._colorMonitorHandler = 0;
+
         this._border = new St.DrawingArea({ reactive: false });
         this._border.connect('repaint', area => {
             const cr = area.get_context();
@@ -94,6 +104,8 @@ export default class FocusBorderExtension extends Extension {
         this._border.hide();
         Main.uiGroup.add_child(this._border);
 
+        this._watchColor();
+
         this._focusHandler = global.display.connect('notify::focus-window', this._sync.bind(this));
         this._showingHandler = Main.overview.connect('showing', () => this._border.hide());
         this._hidingHandler = Main.overview.connect('hiding', () => this._sync());
@@ -104,6 +116,14 @@ export default class FocusBorderExtension extends Extension {
     }
 
     disable() {
+        if (this._colorMonitor) {
+            if (this._colorMonitorHandler)
+                this._colorMonitor.disconnect(this._colorMonitorHandler);
+            this._colorMonitorHandler = 0;
+            this._colorMonitor.cancel();
+            this._colorMonitor = null;
+        }
+
         global.display.disconnect(this._focusHandler);
         Main.overview.disconnect(this._showingHandler);
         Main.overview.disconnect(this._hidingHandler);
@@ -121,6 +141,66 @@ export default class FocusBorderExtension extends Extension {
         this._h = 0;
         this._x = 0;
         this._y = 0;
+    }
+
+    _warnOnce(key, message) {
+        if (this._warned.has(key))
+            return;
+        this._warned.add(key);
+        console.warn(`focus-border: ${message}`);
+    }
+
+    _readColor() {
+        if (!GLib.file_test(BORDER_COLOR_PATH, GLib.FileTest.EXISTS))
+            return DEFAULT_RGB;
+        let raw;
+        try {
+            const [ok, bytes] = Gio.File.new_for_path(BORDER_COLOR_PATH)
+                .load_contents(null);
+            if (!ok)
+                throw new Error('load_contents returned false');
+            raw = new TextDecoder().decode(bytes);
+        } catch (e) {
+            this._warnOnce('unreadable',
+                `cannot read ${BORDER_COLOR_PATH}: ${e.message}; using ${DEFAULT_BORDER_COLOR}`);
+            return DEFAULT_RGB;
+        }
+        const rgb = parseColor(raw);
+        if (!rgb) {
+            this._warnOnce(`invalid:${raw.trim()}`,
+                `invalid color in ${BORDER_COLOR_PATH}: ${JSON.stringify(raw.trim())}; using ${DEFAULT_BORDER_COLOR}`);
+            return DEFAULT_RGB;
+        }
+        return rgb;
+    }
+
+    _watchColor() {
+        try {
+            // The helper creates this directory; make sure it exists so the
+            // monitor works even if step 2a has not run yet.
+            GLib.mkdir_with_parents(BORDER_COLOR_DIR, 0o755);
+            const monitor = Gio.File.new_for_path(BORDER_COLOR_DIR)
+                .monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
+            if (!monitor)
+                throw new Error('monitor_directory returned null');
+            this._colorMonitor = monitor;
+            this._colorMonitorHandler = monitor.connect('changed',
+                (_monitor, file, otherFile) => {
+                    const names = [];
+                    if (file)
+                        names.push(file.get_basename());
+                    if (otherFile)
+                        names.push(otherFile.get_basename());
+                    if (!names.includes(BORDER_COLOR_FILENAME))
+                        return;
+                    this._rgb = this._readColor();
+                    if (this._border)
+                        this._border.queue_repaint();
+                });
+        } catch (e) {
+            this._warnOnce('monitor',
+                `cannot watch ${BORDER_COLOR_DIR}: ${e.message}; color changes apply after re-login`);
+        }
     }
 
     _untrack() {
@@ -194,7 +274,8 @@ export default class FocusBorderExtension extends Extension {
         const x1 = w - inset;
         const y1 = h - inset;
 
-        ctx.setSourceRGBA(CR / 255, CG / 255, CB / 255, 1.0);
+        const [red, green, blue] = this._rgb;
+        ctx.setSourceRGBA(red / 255, green / 255, blue / 255, 1.0);
         ctx.setLineWidth(t);
         ctx.newPath();
         ctx.moveTo(x0 + r, y0);
@@ -208,14 +289,6 @@ export default class FocusBorderExtension extends Extension {
         ctx.arc(x0 + r, y0 + r, r, Math.PI, 3 * Math.PI / 2);  // top-left
         ctx.closePath();
         ctx.stroke();
-    }
-
-    _borderInsets(win) {
-        const names = [win.get_wm_class_instance(), win.get_wm_class()];
-        if (names.some(n => typeof n === 'string' &&
-                CHROMIUM_CLASS_RE.test(n)))
-            return CHROMIUM_INSETS;
-        return NO_INSETS;
     }
 
     _sync() {
@@ -232,15 +305,15 @@ export default class FocusBorderExtension extends Extension {
 
         // Expand the drawing area by the border width on every side. _draw()
         // strokes inside the actor's edge, so the 3px band lands just outside
-        // the visible window surface. Chrome's Wayland buffer includes its CSD
-        // shadow, so inset the frame rect or the band floats 2-4px away.
+        // the visible window frame. Meta's frame rect is the window's visible
+        // edge and already excludes client-side shadows (including Chrome's
+        // Wayland CSD shadow), so no per-app inset is applied.
         const rect = win.get_frame_rect();
-        const insets = this._borderInsets(win);
         const t = BORDER_WIDTH;
-        const x = rect.x + insets.left;
-        const y = rect.y + insets.top;
-        const w = rect.width - insets.left - insets.right + 2 * t;
-        const h = rect.height - insets.top - insets.bottom + 2 * t;
+        const x = rect.x;
+        const y = rect.y;
+        const w = rect.width + 2 * t;
+        const h = rect.height + 2 * t;
 
         if (w <= 2 * t || h <= 2 * t) {
             this._border.hide();
@@ -264,10 +337,23 @@ export default class FocusBorderExtension extends Extension {
 }
 ```
 
+### Border geometry
+
+The border is placed around `win.get_frame_rect()`, which Meta documents as the visible window edge ("what the user thinks of as the edge of the window") and explicitly excludes client-side shadows. No per-app inset table is needed or wanted: the removed `CHROMIUM_INSETS` workaround hardcoded 3/2/2/4px shadow margins and later drifted out of sync with Chrome, shifting the border inside the window and leaving a white sliver at the bottom corners. If a Chromium window's border ever looks offset after a Chrome or GNOME Shell update, disable the extension (`gnome-extensions disable <FOCUS_BORDER_UUID>`), measure a border-free screenshot against the visible window bounds, and fix the geometry against Meta's frame rect — do not reintroduce fixed per-app pixel offsets.
+
+### Border color
+
+The color lives in `${XDG_CONFIG_HOME:-$HOME/.config}/win11/border-color` as a single `#RGB` or `#RRGGBB` line (leading `#` optional; the helper normalizes `#RGB` to `#RRGGBB`). Default when the file is absent: `#0969C8`. Set it with `win11-theme border '#7B2FF7'` (step 4), which saves the file and rewrites the GTK CSS through `win11-focus-border` (step 2a).
+
+- **Live updates (non-GTK windows):** the extension watches the `win11` config **directory** with `Gio.FileMonitor` (`WATCH_MOVES`) and checks both `file` and `other_file` basenames for `border-color`, so it catches the helper's atomic temp+rename as well as direct writes or deletion. On a change it re-reads the file and calls `queue_repaint()`; Chrome/VLC/Electron/Qt windows change color within about a second, no logout or extension reload.
+- **GTK windows:** the border comes from the Fluent theme CSS (step 2a), which the helper rewrites at the same time. GTK apps read theme CSS only at startup, so restart them after changing the color.
+- **Fallback:** a missing config file silently uses `#0969C8`. An unreadable or invalid config falls back to `#0969C8` and logs one `console.warn` per problem (visible in `journalctl --user -b _COMM=gnome-shell`).
+- **Revert to default:** `rm ~/.config/win11/border-color` reverts non-GTK windows live; run `win11-focus-border` afterwards to rewrite the GTK CSS with the default (or use `win11-theme border '#0969C8'`).
+
 The step 7e enabled-extensions list loads it at the next login. To enable it immediately (the running shell may not have rescanned the new directory yet, so a failure here is harmless):
 
 ```bash
 gnome-extensions enable <FOCUS_BORDER_UUID> 2>/dev/null || true
 ```
 
-Editing this extension's source requires a logout/login on Shell 51.1 — the version-validation toggle refuses changed code with `A different version was loaded previously`.
+Editing this extension's source requires a logout/login on Shell 51.1 — the version-validation toggle refuses changed code with `A different version was loaded previously`. Updating the extension to this color-config version therefore needs one logout/login; after that, changing the color with `win11-theme border` is live for non-GTK windows (GTK apps still need a restart).

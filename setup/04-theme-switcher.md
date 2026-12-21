@@ -71,18 +71,18 @@ case "$MODE" in
   dark)
     CS='prefer-dark'; GTK='Fluent-round-Dark'; SHELL_THEME='Fluent-round-Dark'
     ICONS='Win11-dark'; PREFER='1'; VARIANT='Dark'; TASKBAR_TINT='#202020'
-    POPUP_BG='true' ;;
+    POPUP_BG='true'; PANEL_PIPELINE='pipeline_default' ;;
   light)
     CS='prefer-light'; GTK='Fluent-round-Light'; SHELL_THEME='Fluent-round-Light'
     ICONS='Win11'; PREFER='0'; VARIANT='Light'; TASKBAR_TINT='#F3F3F3'
-    POPUP_BG='true' ;;
+    POPUP_BG='true'; PANEL_PIPELINE='pipeline_default_light' ;;
   mixed)
     # Dark shell chrome, light applications: Fluent-round-Dark styles the
     # panel, ArcMenu and every shell popup; GTK apps, titlebars and the Win11
     # app icons stay on the light variants.
     CS='prefer-light'; GTK='Fluent-round-Light'; SHELL_THEME='Fluent-round-Dark'
     ICONS='Win11'; PREFER='0'; VARIANT='Light'; TASKBAR_TINT='#202020'
-    POPUP_BG='false' ;;
+    POPUP_BG='false'; PANEL_PIPELINE='pipeline_default' ;;
   *)
     echo "Usage: win11-theme dark|light|mixed | border [COLOR] | --border-color COLOR" >&2
     exit 1 ;;
@@ -108,21 +108,26 @@ fi
 
 # Taskbar acrylic tint. Dash to Panel owns the panel background: Blur My Shell
 # must not override it (its light-panel class makes Fluent Light force white
-# panel text), and the light-mode blur pipeline avoids darkening the backdrop.
-# #F3F3F3 / #202020 are the Windows 11 light/dark taskbar tints.
+# panel text). #F3F3F3 / #202020 are the Windows 11 light/dark taskbar tints.
+# The blur pipeline follows the shell theme, not BMS auto-mode: auto mode keys
+# off color-scheme (prefer-light in mixed mode), and BMS 80's default light
+# pipeline blends 50% white in Normal mode over the blur, which turns the dark
+# taskbar light grey. pipeline_default is the dark pipeline (blur brightness
+# 0.6); pipeline_default_light is the light-mode one.
 # In mixed mode BMS's popup background is disabled too: color-scheme stays
 # prefer-light, so its popup auto-style is the light one and would paint
 # ArcMenu white over Fluent Dark.
 if gsettings writable org.gnome.shell.extensions.blur-my-shell.panel override-background >/dev/null 2>&1; then
   gsettings set org.gnome.shell.extensions.blur-my-shell.panel override-background false
-  gsettings set org.gnome.shell.extensions.blur-my-shell.panel pipeline-auto-mode true
+  gsettings set org.gnome.shell.extensions.blur-my-shell.panel pipeline-auto-mode false
+  gsettings set org.gnome.shell.extensions.blur-my-shell.panel pipeline "$PANEL_PIPELINE"
   gsettings set org.gnome.shell.extensions.blur-my-shell.popup override-background "$POPUP_BG"
 fi
 
-# Taskbar opacity (0–1). 0.95 keeps the acrylic tint nearly opaque; 0.80
-# shows markedly more of the blurred wallpaper. Override it without editing
-# this script by writing one number to ~/.config/win11/panel-opacity.
-PANEL_OPACITY=0.95
+# Taskbar opacity (0–1). 0.60 gives a stronger acrylic effect while keeping
+# the clock and tray legible; 1.0 gives a solid taskbar. Override it without
+# editing this script by writing one number to ~/.config/win11/panel-opacity.
+PANEL_OPACITY=0.60
 if [ -s "$HOME/.config/win11/panel-opacity" ]; then
   PANEL_OPACITY="$(<"$HOME/.config/win11/panel-opacity")"
   PANEL_OPACITY="${PANEL_OPACITY//[[:space:]]/}"
@@ -153,7 +158,7 @@ win11-theme border '<FOCUS_BORDER_COLOR>'    # default #0969C8
 
 Restart already-running GTK4/libadwaita apps (Files, Settings, Calculator, Text Editor) and Chromium/Electron apps after switching: they load the GTK palette and the generated user CSS once at startup. The shell, taskbar and GTK3 apps restyle live — no logout is needed.
 
-The taskbar tint opacity is 0.95 by default. To make it more transparent (for example `0.80`), write the number to `~/.config/win11/panel-opacity`; `win11-theme` reads it on every switch, so the value survives mode changes.
+The taskbar tint opacity is 0.60 by default. Raise it for a more opaque acrylic look (for example `0.80`, or `1.0` for a solid taskbar) by writing the number to `~/.config/win11/panel-opacity`; `win11-theme` reads it on every switch, so the value survives mode changes.
 
 Focus-border color (independent of the mode, default `#0969C8`):
 
@@ -170,5 +175,7 @@ Mode summary:
 - `win11-theme mixed` — Fluent Dark **shell** theme with Fluent Light GTK apps. The taskbar, ArcMenu, date/system menus and notifications are dark with white text/icons; application windows, titlebars and the light Win11 app icons stay light. This is the "dark chrome, light apps" split: the shell theme and the GTK theme are independent.
 
 In `mixed` mode Blur My Shell's popup background override is turned off. Blur My Shell picks its popup style from `color-scheme`, which stays `prefer-light`, so leaving it on would paint ArcMenu and the other shell menus white over the dark shell theme. `light`/`dark` keep the override on.
+
+`win11-theme` also selects the taskbar blur pipeline explicitly (`panel pipeline-auto-mode false`), because Blur My Shell's auto mode picks the pipeline from `color-scheme`, which stays `prefer-light` in `mixed`. It sets `panel pipeline pipeline_default` (the dark pipeline, blur brightness 0.6) for `dark` and `mixed`, and `pipeline_default_light` for `light`. Blur My Shell 80's default light pipeline blends its 50% white overlay in Normal mode, so using it under the dark `#202020` taskbar tint washes the taskbar out to light grey.
 
 The shell theme reloads live (user-theme calls `Main.loadTheme()`), so the panel, taskbar and shell menus switch immediately — no logout is needed. Only apps that cached the old palette (see above) need restarting.

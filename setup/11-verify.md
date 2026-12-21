@@ -43,7 +43,7 @@ Visual checklist:
 
 - [ ] Bottom 48px full-width taskbar on every display (or the single chosen display); Start centered immediately left of the app icons on **every** display and showing the blue Windows 11 logo; clock/tray/show-desktop on the right
 - [ ] Taskbar clock is stacked on every display — the date above the time (e.g. `Sat, Dec 5` in the smaller line over `1:47 PM`), not a single line; 12/24h, seconds and time-only mode follow GNOME Settings
-- [ ] Taskbar shows the Windows 11 acrylic tint (`#F3F3F3` light / `#202020` dark) with readable dark-on-light or light-on-dark clock and tray text
+- [ ] Taskbar shows the Windows 11 acrylic tint (`#F3F3F3` light / `#202020` dark, 60% opacity by default) with readable dark-on-light or light-on-dark clock and tray text
 - [ ] If `<THEME_MODE>` is `mixed`: taskbar and ArcMenu are dark with white text/icons, while Files/Settings windows and app icons stay light
 - [ ] `win11-taskbar-sync status` reports every detected display id seeded, and `systemctl --user is-active win11-taskbar-sync.service` prints `active`
 - [ ] Chrome/Edge PWA windows show their own icon on the taskbar, not the browser's (step 7f)

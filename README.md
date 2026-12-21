@@ -109,6 +109,11 @@ setup index has the full section map and dependency notes.
   ```bash
   win11-theme dark    # or light / mixed
   ```
+- Change taskbar opacity (0–1, default 60%):
+  ```bash
+  echo 0.80 > ~/.config/win11/panel-opacity
+  win11-theme mixed   # reapply the active mode (dark / light / mixed)
+  ```
 - Change the focus-border color (independent of the theme mode; quote `#`):
   ```bash
   win11-theme border '#7B2FF7'   # set and apply

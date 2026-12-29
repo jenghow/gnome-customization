@@ -2,7 +2,7 @@
 
 ## 9. Active-window accent border — custom `focus-border` extension
 
-GNOME has no native focused-window border. This local extension draws a 3px rounded border around the focused window for non-GTK apps only, using the color configured in `~/.config/win11/border-color` (default `#0969C8`; set it with `win11-theme border '#RRGGBB'` in step 4). GTK apps get the same border from the Fluent CSS patched in step 2a; the Firefox family is skipped to avoid a double border. The border actor is stacked directly above the window group — below the taskbar, menus, overview, and notifications — and its drawing is clipped to the monitors' work areas, so it cannot paint over the Dash to Panel taskbar even when a window extends beneath it. Both Fluent Light and Dark carry the step 2a patch, so GTK windows keep the border in `dark`, `light`, and `mixed`. The extension draws around Meta's frame rectangle, which is the visible window edge and already excludes client-side shadows (including Chrome's Wayland CSD shadow), so the border hugs Chrome and other Chromium-based apps as well as VLC/Electron/Qt windows without per-app insets.
+GNOME has no native focused-window border. This local extension draws a 3px rounded border around the focused window for non-GTK apps only, using the color configured in `~/.config/win11/border-color` (default `#0969C8`; set it with `win11-theme border '#RRGGBB'` in step 4). GTK apps get the same border from the Fluent CSS patched in step 2a; the Firefox family is skipped to avoid a double border. The border actor lives in `global.window_group` and is stacked immediately above the focused window's actor (and re-stacked whenever windows restack), so windows stacked above the focused window — such as always-on-top windows — paint over the border instead of the border painting over them, while the border stays below the taskbar, menus, overview, and notifications. Its drawing is clipped to the monitors' work areas, so it cannot show through the translucent Dash to Panel taskbar even when a window extends beneath it. Both Fluent Light and Dark carry the step 2a patch, so GTK windows keep the border in `dark`, `light`, and `mixed`. The extension draws around Meta's frame rectangle, which is the visible window edge and already excludes client-side shadows (including Chrome's Wayland CSD shadow), so the border hugs Chrome and other Chromium-based apps as well as VLC/Electron/Qt windows without per-app insets.
 
 The extension UUID is `<FOCUS_BORDER_UUID>` (default `focus-border@win11.local`); substitute it in both paths and in `metadata.json`. This default contains no personal data — do not replace it with the user's username, email address, or hostname.
 
@@ -18,7 +18,7 @@ mkdir -p ~/.local/share/gnome-shell/extensions/<FOCUS_BORDER_UUID>
   "name": "Active Window Border",
   "description": "Draws a 3px focus border around the focused window for non-GTK apps (Chrome, VLC, Electron, Qt), using the color configured in ~/.config/win11/border-color. GTK apps get the same border from the patched Fluent theme CSS (step 2a).",
   "shell-version": ["51"],
-  "version": 4,
+  "version": 5,
   "url": ""
 }
 ```
@@ -102,11 +102,15 @@ export default class FocusBorderExtension extends Extension {
             cr.$dispose();
         });
         this._border.hide();
-        Main.uiGroup.add_child(this._border);
+        // Inside the window group so it can be stacked relative to window
+        // actors. Shell chrome (taskbar, menus, overview) and
+        // top_window_group popups stay above the whole window group.
+        global.window_group.add_child(this._border);
 
         this._watchColor();
 
         this._focusHandler = global.display.connect('notify::focus-window', this._sync.bind(this));
+        this._restackHandler = global.display.connect('restacked', this._sync.bind(this));
         this._showingHandler = Main.overview.connect('showing', () => this._border.hide());
         this._hidingHandler = Main.overview.connect('hiding', () => this._sync());
 
@@ -125,9 +129,11 @@ export default class FocusBorderExtension extends Extension {
         }
 
         global.display.disconnect(this._focusHandler);
+        global.display.disconnect(this._restackHandler);
         Main.overview.disconnect(this._showingHandler);
         Main.overview.disconnect(this._hidingHandler);
         this._focusHandler = null;
+        this._restackHandler = null;
         this._showingHandler = null;
         this._hidingHandler = null;
 
@@ -218,6 +224,8 @@ export default class FocusBorderExtension extends Extension {
     }
 
     _track(win) {
+        if (win === this._trackedWindow)
+            return;
         this._untrack();
         this._trackedWindow = win;
         if (!win)
@@ -303,6 +311,13 @@ export default class FocusBorderExtension extends Extension {
             return;
         }
 
+        const windowActor = win.get_compositor_private();
+        const parent = windowActor ? windowActor.get_parent() : null;
+        if (!parent) {
+            this._border.hide();
+            return;
+        }
+
         // Expand the drawing area by the border width on every side. _draw()
         // strokes inside the actor's edge, so the 3px band lands just outside
         // the visible window frame. Meta's frame rect is the window's visible
@@ -322,16 +337,26 @@ export default class FocusBorderExtension extends Extension {
 
         this._w = w;
         this._h = h;
+        // Actor origin in stage coordinates; the repaint handler uses these
+        // to translate the monitors' work areas into the actor's local space.
         this._x = x - t;
         this._y = y - t;
+
+        if (this._border.get_parent() !== parent)
+            parent.add_child(this._border);
+
+        const [parentX, parentY] = parent.get_transformed_position();
         this._border.set_size(w, h);
-        this._border.set_position(this._x, this._y);
+        this._border.set_position(this._x - parentX, this._y - parentY);
         this._border.queue_repaint();
-        // Above the windows, below every shell chrome actor (taskbars,
-        // popups, overview, screen shield, notifications). `null` here would
-        // put the border on top of the taskbar.
-        Main.uiGroup.set_child_above_sibling(this._border,
-            global.window_group);
+        // Stack immediately above the focused window's actor. Higher-stacked
+        // windows (e.g. always-on-top windows) are above the border in the
+        // window group and paint over it; shell chrome and override-redirect
+        // popups are outside the window group and stay above everything here.
+        // Mutter pushes non-window window-group children to the top whenever
+        // it restacks window actors, so the 'restacked' handler calls _sync()
+        // again to restore this position.
+        parent.set_child_above_sibling(this._border, windowActor);
         this._border.show();
     }
 }
@@ -340,6 +365,10 @@ export default class FocusBorderExtension extends Extension {
 ### Border geometry
 
 The border is placed around `win.get_frame_rect()`, which Meta documents as the visible window edge ("what the user thinks of as the edge of the window") and explicitly excludes client-side shadows. No per-app inset table is needed or wanted: the removed `CHROMIUM_INSETS` workaround hardcoded 3/2/2/4px shadow margins and later drifted out of sync with Chrome, shifting the border inside the window and leaving a white sliver at the bottom corners. If a Chromium window's border ever looks offset after a Chrome or GNOME Shell update, disable the extension (`gnome-extensions disable <FOCUS_BORDER_UUID>`), measure a border-free screenshot against the visible window bounds, and fix the geometry against Meta's frame rect — do not reintroduce fixed per-app pixel offsets.
+
+### Stacking
+
+The border actor is a child of `global.window_group`, placed with `set_child_above_sibling(border, focusedWindowActor)` immediately above the focused window's actor (`win.get_compositor_private()`). This keeps it below anything stacked higher than the focused window — always-on-top windows in particular — while shell chrome (taskbar, overview, notifications) and `global.top_window_group` (override-redirect menus/popups) remain above the entire window group. GNOME Shell 51's Mutter reorders window actors inside the window group on every stack sync and lowers them to the bottom, which pushes non-window children such as the border to the top; the extension therefore listens to `global.display`'s `restacked` signal (emitted after Mutter's sync) and re-stacks the border above the focused window actor. Do not move the border back into `Main.uiGroup` above `global.window_group`: that stacks it above every window and makes the focused window's border paint over always-on-top windows.
 
 ### Border color
 

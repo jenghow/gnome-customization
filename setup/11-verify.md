@@ -55,7 +55,7 @@ Visual checklist:
 - [ ] No hot-corner activation; no Activities overview at session start
 - [ ] Notifications bottom-right, sliding in from the right edge
 - [ ] `Super`-drag snaps windows; top-edge layout picker works
-- [ ] 3px focus border in the configured color (default `#0969C8`; `win11-theme border`) on the focused window — from the patched Fluent CSS (step 2a) for GTK apps, from the extension for non-GTK apps; it hugs all four visible window edges with no overlap, gap, or white sliver at the corners (check Chrome's bottom corners), and never paints over the taskbar or menus (clipped to the work area)
+- [ ] 3px focus border in the configured color (default `#0969C8`; `win11-theme border`) on the focused window — from the patched Fluent CSS (step 2a) for GTK apps, from the extension for non-GTK apps; it hugs all four visible window edges with no overlap, gap, or white sliver at the corners (check Chrome's bottom corners), never paints over the taskbar or menus (clipped to the work area), and stays underneath an always-on-top window that overlaps the focused window
 - [ ] If step 8 ran: CJK text uses the correct regional font and is ~15% larger than Latin in apps and browsers (YaHei/JhengHei/Malgun `… Scaled`; Yu Gothic stays unscaled unless added to step 8a)
 - [ ] If Flatpak/Flathub apps are used: their text uses the configured fonts, not a fallback Hiragino face (step 0a.1 applied); apps that need the 8b CJK rules have the copied `fonts.conf` and were restarted
 - [ ] Right-clicking an empty taskbar area shows "Mission Center"

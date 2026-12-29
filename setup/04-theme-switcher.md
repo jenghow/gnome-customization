@@ -71,18 +71,18 @@ case "$MODE" in
   dark)
     CS='prefer-dark'; GTK='Fluent-round-Dark'; SHELL_THEME='Fluent-round-Dark'
     ICONS='Win11-dark'; PREFER='1'; VARIANT='Dark'; TASKBAR_TINT='#202020'
-    POPUP_BG='true' ;;
+    POPUP_BG='true'; BMS_AUTO='true' ;;
   light)
     CS='prefer-light'; GTK='Fluent-round-Light'; SHELL_THEME='Fluent-round-Light'
     ICONS='Win11'; PREFER='0'; VARIANT='Light'; TASKBAR_TINT='#F3F3F3'
-    POPUP_BG='true' ;;
+    POPUP_BG='true'; BMS_AUTO='true' ;;
   mixed)
     # Dark shell chrome, light applications: Fluent-round-Dark styles the
     # panel, ArcMenu and every shell popup; GTK apps, titlebars and the Win11
     # app icons stay on the light variants.
     CS='prefer-light'; GTK='Fluent-round-Light'; SHELL_THEME='Fluent-round-Dark'
     ICONS='Win11'; PREFER='0'; VARIANT='Light'; TASKBAR_TINT='#202020'
-    POPUP_BG='false' ;;
+    POPUP_BG='false'; BMS_AUTO='false' ;;
   *)
     echo "Usage: win11-theme dark|light|mixed | border [COLOR] | --border-color COLOR" >&2
     exit 1 ;;
@@ -113,10 +113,22 @@ fi
 # In mixed mode BMS's popup background is disabled too: color-scheme stays
 # prefer-light, so its popup auto-style is the light one and would paint
 # ArcMenu white over Fluent Dark.
+# Blur My Shell 80+ enables pipeline-auto-mode by default and resolves the
+# light/dark pipeline from color-scheme (via the shell's getStyleVariant), not
+# from the active shell theme. In mixed mode color-scheme stays prefer-light
+# while the shell theme is Fluent Dark, so BMS would pick its light pipeline
+# (brightness 1.0 plus a white overlay) for every shell surface. Pin the other
+# components to the normal pipeline there (BMS_AUTO=false); dark and light
+# keep auto mode so their pipelines match the shell theme. Panel and lock
+# screen keep auto mode: panel's light pipeline is the neutral
+# pipeline_backdrop, and lock screen uses the same custom pipeline for both.
 if gsettings writable org.gnome.shell.extensions.blur-my-shell.panel override-background >/dev/null 2>&1; then
   gsettings set org.gnome.shell.extensions.blur-my-shell.panel override-background false
   gsettings set org.gnome.shell.extensions.blur-my-shell.panel pipeline-auto-mode true
   gsettings set org.gnome.shell.extensions.blur-my-shell.popup override-background "$POPUP_BG"
+  for component in overview appfolder applications popup screenshot window-list coverflow-alt-tab dash-to-dock; do
+    gsettings set "org.gnome.shell.extensions.blur-my-shell.$component" pipeline-auto-mode "$BMS_AUTO"
+  done
 fi
 
 # Taskbar opacity (0–1). 0.95 keeps the acrylic tint nearly opaque; 0.80
@@ -170,5 +182,7 @@ Mode summary:
 - `win11-theme mixed` — Fluent Dark **shell** theme with Fluent Light GTK apps. The taskbar, ArcMenu, date/system menus and notifications are dark with white text/icons; application windows, titlebars and the light Win11 app icons stay light. This is the "dark chrome, light apps" split: the shell theme and the GTK theme are independent.
 
 In `mixed` mode Blur My Shell's popup background override is turned off. Blur My Shell picks its popup style from `color-scheme`, which stays `prefer-light`, so leaving it on would paint ArcMenu and the other shell menus white over the dark shell theme. `light`/`dark` keep the override on.
+
+Blur My Shell 80+ also defaults `pipeline-auto-mode` to `true` for every component, and resolves the light/dark pipeline from `color-scheme` (via GNOME Shell's `Main.getStyleVariant()`), not from the loaded shell theme. In `mixed` mode `color-scheme` stays `prefer-light` while the shell theme is Fluent Dark, so auto mode would select the light pipeline (`pipeline_default_light`: brightness 1.0 plus a 50% white overlay) for the overview, popups, app folders and other shell surfaces, making the dark chrome look white-washed. `win11-theme` therefore sets `pipeline-auto-mode false` for those components in `mixed` and `true` in `dark`/`light`; `panel` and `lockscreen` keep auto mode (`panel`'s light pipeline is the neutral `pipeline_backdrop`, and the lock screen uses one custom pipeline for both modes).
 
 The shell theme reloads live (user-theme calls `Main.loadTheme()`), so the panel, taskbar and shell menus switch immediately — no logout is needed. Only apps that cached the old palette (see above) need restarting.

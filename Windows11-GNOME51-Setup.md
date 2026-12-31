@@ -1,6 +1,6 @@
 # Windows 11 Look for CachyOS / GNOME Shell 51 — Setup Instructions
 
-Turn a fresh CachyOS GNOME 51 (Wayland) desktop into a Windows 11-style environment: bottom 48px taskbar with Start centered next to the app icons, ArcMenu Start menu, Fluent light/dark themes, SF Pro Text, Win11 icons/cursors/Bloom wallpapers, mica blur, snap layouts, an accent border on the focused window, a stacked date-over-time taskbar clock, Windows 11 titlebar buttons with a 32px caption bar, and, optionally, CJK UI text scaled 15% larger than Latin.
+Turn a fresh CachyOS GNOME 51 (Wayland) desktop into a Windows 11-style environment: bottom 48px taskbar with Start centered next to the app icons, ArcMenu Start menu, Fluent light/dark themes, SF Pro Text, Win11 icons/cursors/Bloom wallpapers, mica blur, snap layouts, an accent border on the focused window, a stacked date-over-time taskbar clock, Windows 11 titlebar buttons with a 32px caption bar, right-edge desktop widgets (weather, system specifications, network), and, optionally, CJK UI text scaled 15% larger than Latin.
 
 This file is the index. The guide is split into task-sized files under [`setup/`](setup/); load only the sections you need. Start with [`setup/front-matter.md`](setup/front-matter.md) for assumptions, placeholders and licensing, then run [`setup/preflight.md`](setup/preflight.md) before anything else.
 
@@ -33,6 +33,7 @@ This file is the index. The guide is split into task-sized files under [`setup/`
 | 7f | [`07f-pwa-icons.md`](setup/07f-pwa-icons.md) | Optional Chrome/Edge PWA icon fix | optional |
 | 7g | [`07g-taskbar-sync.md`](setup/07g-taskbar-sync.md) | Per-display taskbar layout sync service | after step 7b |
 | 7h | [`07h-stacked-clock.md`](setup/07h-stacked-clock.md) | Windows 11 stacked clock — date above time — custom local extension | after step 7b; loads at step 11 logout |
+| 7i | [`07i-desktop-widgets.md`](setup/07i-desktop-widgets.md) | Right-edge desktop widgets — weather + city geocoding, system specifications, network/IP — custom local extension + `desktop-widgets-reload` CLI | after step 7b; loads at step 11 logout |
 | 8a | [`08a-build-scaled-fonts.md`](setup/08a-build-scaled-fonts.md) | Optional scaled CJK font build | optional; needs ISO fonts |
 | 8b | [`08b-fontconfig.md`](setup/08b-fontconfig.md) | Optional CJK fallback and sizing config; per-app Flatpak copies | optional; after 8a |
 | 9 | [`09-focus-border.md`](setup/09-focus-border.md) | Active-window accent border extension | |

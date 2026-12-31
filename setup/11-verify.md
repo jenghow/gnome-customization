@@ -37,12 +37,17 @@ grep -cF "0 0 0 3px $BORDER_COLOR" \
 
 systemctl --user is-active win11-taskbar-sync.service
 win11-taskbar-sync status
+
+# Desktop widgets: extension active, live-reload service reachable
+gnome-extensions info <DESKTOP_WIDGETS_UUID> | grep State
+desktop-widgets-reload
 ```
 
 Visual checklist:
 
 - [ ] Bottom 48px full-width taskbar on every display (or the single chosen display); Start centered immediately left of the app icons on **every** display and showing the blue Windows 11 logo; clock/tray/show-desktop on the right
 - [ ] Taskbar clock is stacked on every display — the date above the time (e.g. `Sat, Dec 5` in the smaller line over `1:47 PM`), not a single line; 12/24h, seconds and time-only mode follow GNOME Settings
+- [ ] Right edge of the desktop shows three translucent cards: Weather (city title, current temperature and condition, 5-day forecast), System (CPU, memory, GPU, storage, OS/kernel, host) and Network (interface, IPv4/IPv6, public IP). They sit behind windows and hide in the overview; `desktop-widgets-reload` prints `desktop-widgets: reloaded`
 - [ ] Taskbar shows the Windows 11 acrylic tint (`#F3F3F3` light / `#202020` dark) with readable dark-on-light or light-on-dark clock and tray text
 - [ ] If `<THEME_MODE>` is `mixed`: taskbar and ArcMenu are dark with white text/icons, while Files/Settings windows and app icons stay light
 - [ ] `win11-taskbar-sync status` reports every detected display id seeded, and `systemctl --user is-active win11-taskbar-sync.service` prints `active`

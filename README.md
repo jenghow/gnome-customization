@@ -19,6 +19,10 @@ The result includes:
 - Local extensions and helpers, including `win11-theme` (mode switcher),
   `win11-focus-border` (focus-border color), `win11-titlebar` (titlebar
   height), `pwa-icon-fix`, and the per-display `win11-taskbar-sync` service.
+- Right-edge desktop widgets — weather today plus a 5-day forecast
+  (city-name geocoding), static system specifications, and network
+  addresses — with live code and stylesheet reload via
+  `desktop-widgets-reload`.
 
 The guide is written to be executed by an LLM (or manually) on a fresh
 machine. Every machine/user-specific value is a `<PLACEHOLDER>` documented in
@@ -84,6 +88,8 @@ setup index has the full section map and dependency notes.
      step 7b).
    - [`setup/07h-stacked-clock.md`](setup/07h-stacked-clock.md) — step 7h
      (after step 7b; loads at the step 11 logout).
+   - [`setup/07i-desktop-widgets.md`](setup/07i-desktop-widgets.md) — step 7i
+     (after step 7b; loads at the step 11 logout; right-edge desktop widgets).
 6. **Optional CJK typography**
    - [`setup/08a-build-scaled-fonts.md`](setup/08a-build-scaled-fonts.md) —
      step 8a (needs ISO fonts).
@@ -119,6 +125,11 @@ setup index has the full section map and dependency notes.
   ```bash
   win11-titlebar win11    # 32px caption bar
   win11-titlebar default  # restore theme heights
+  ```
+- Reload the desktop widgets after editing extension code or `widgets.css`
+  (config edits apply live):
+  ```bash
+  desktop-widgets-reload
   ```
 
 See [`Windows11-GNOME51-Setup.md`](Windows11-GNOME51-Setup.md) for the full

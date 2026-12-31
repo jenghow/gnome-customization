@@ -12,7 +12,13 @@ for e in arcmenu@arcmenu.com dash-to-panel@jderose9.github.com \
   gnome-extensions uninstall "$e" 2>/dev/null || true
 done
 rm -rf ~/.local/share/gnome-shell/extensions/<FOCUS_BORDER_UUID> \
-       ~/.local/share/gnome-shell/extensions/<STACKED_CLOCK_UUID>
+       ~/.local/share/gnome-shell/extensions/<STACKED_CLOCK_UUID> \
+       ~/.local/share/gnome-shell/extensions/<DESKTOP_WIDGETS_UUID>
+
+# Desktop widgets: config, caches, reload CLI, and runtime snapshots
+rm -rf ~/.config/desktop-widgets ~/.cache/desktop-widgets
+rm -f ~/.local/bin/desktop-widgets-reload
+rm -rf "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/desktop-widgets-reload"
 
 # PWA icon fixer
 systemctl --user disable --now pwa-icon-fix.path 2>/dev/null || true

@@ -71,18 +71,21 @@ case "$MODE" in
   dark)
     CS='prefer-dark'; GTK='Fluent-round-Dark'; SHELL_THEME='Fluent-round-Dark'
     ICONS='Win11-dark'; PREFER='1'; VARIANT='Dark'; TASKBAR_TINT='#202020'
-    POPUP_BG='true'; BMS_AUTO='true' ;;
+    POPUP_BG='true'; BMS_STYLE='1'
+    BMS_PIPELINE='pipeline_default'; BMS_DOCK_PIPELINE='pipeline_dock' ;;
   light)
     CS='prefer-light'; GTK='Fluent-round-Light'; SHELL_THEME='Fluent-round-Light'
     ICONS='Win11'; PREFER='0'; VARIANT='Light'; TASKBAR_TINT='#F3F3F3'
-    POPUP_BG='true'; BMS_AUTO='true' ;;
+    POPUP_BG='true'; BMS_STYLE='0'
+    BMS_PIPELINE='pipeline_default_light'; BMS_DOCK_PIPELINE='pipeline_dock_light' ;;
   mixed)
     # Dark shell chrome, light applications: Fluent-round-Dark styles the
     # panel, ArcMenu and every shell popup; GTK apps, titlebars and the Win11
     # app icons stay on the light variants.
     CS='prefer-light'; GTK='Fluent-round-Light'; SHELL_THEME='Fluent-round-Dark'
     ICONS='Win11'; PREFER='0'; VARIANT='Light'; TASKBAR_TINT='#202020'
-    POPUP_BG='false'; BMS_AUTO='false' ;;
+    POPUP_BG='false'; BMS_STYLE='1'
+    BMS_PIPELINE='pipeline_default'; BMS_DOCK_PIPELINE='pipeline_dock' ;;
   *)
     echo "Usage: win11-theme dark|light|mixed | border [COLOR] | --border-color COLOR" >&2
     exit 1 ;;
@@ -106,29 +109,40 @@ if gsettings writable org.gnome.shell.extensions.user-theme name >/dev/null 2>&1
   gsettings set org.gnome.shell.extensions.user-theme name "$SHELL_THEME"
 fi
 
-# Taskbar acrylic tint. Dash to Panel owns the panel background: Blur My Shell
-# must not override it (its light-panel class makes Fluent Light force white
-# panel text), and the light-mode blur pipeline avoids darkening the backdrop.
-# #F3F3F3 / #202020 are the Windows 11 light/dark taskbar tints.
-# In mixed mode BMS's popup background is disabled too: color-scheme stays
-# prefer-light, so its popup auto-style is the light one and would paint
-# ArcMenu white over Fluent Dark.
-# Blur My Shell 80+ enables pipeline-auto-mode by default and resolves the
-# light/dark pipeline from color-scheme (via the shell's getStyleVariant), not
-# from the active shell theme. In mixed mode color-scheme stays prefer-light
-# while the shell theme is Fluent Dark, so BMS would pick its light pipeline
-# (brightness 1.0 plus a white overlay) for every shell surface. Pin the other
-# components to the normal pipeline there (BMS_AUTO=false); dark and light
-# keep auto mode so their pipelines match the shell theme. Panel and lock
-# screen keep auto mode: panel's light pipeline is the neutral
-# pipeline_backdrop, and lock screen uses the same custom pipeline for both.
-if gsettings writable org.gnome.shell.extensions.blur-my-shell.panel override-background >/dev/null 2>&1; then
-  gsettings set org.gnome.shell.extensions.blur-my-shell.panel override-background false
-  gsettings set org.gnome.shell.extensions.blur-my-shell.panel pipeline-auto-mode true
-  gsettings set org.gnome.shell.extensions.blur-my-shell.popup override-background "$POPUP_BG"
-  for component in overview appfolder applications popup screenshot window-list coverflow-alt-tab dash-to-dock; do
-    gsettings set "org.gnome.shell.extensions.blur-my-shell.$component" pipeline-auto-mode "$BMS_AUTO"
+# Blur My Shell follows the shell theme, not its auto mode: auto mode keys off
+# color-scheme, which stays prefer-light in mixed mode, and BMS 81 renumbered
+# its style enums to 0 light / 1 dark / 2 automatic (overview: 0 light,
+# 1 dark, 2 transparent, 3 automatic) without migrating saved values. Auto
+# styles therefore resolve light over the dark shell, and the light pipeline
+# blends 50% white in Normal mode, washing dark surfaces out to light grey.
+# pipeline_default (blur brightness 0.6) and style 1 are the dark ones;
+# pipeline_default_light / pipeline_dock_light and style 0 the light ones.
+# applications is left on auto: it follows the GTK apps, which stay light in
+# mixed mode.
+# Taskbar acrylic tint: Dash to Panel owns the panel background (#F3F3F3 /
+# #202020 are the Windows 11 light/dark tints), so BMS must not override it
+# (its light-panel class makes Fluent Light force white panel text). In mixed
+# mode BMS's popup background is disabled too, so its light popup background
+# cannot paint ArcMenu white over Fluent Dark.
+BMS_SCHEMA=org.gnome.shell.extensions.blur-my-shell
+if gsettings writable $BMS_SCHEMA.panel override-background >/dev/null 2>&1; then
+  gsettings set $BMS_SCHEMA.panel override-background false
+  gsettings set $BMS_SCHEMA.popup override-background "$POPUP_BG"
+
+  for comp in appfolder coverflow-alt-tab dash-to-dock lockscreen overview panel popup screenshot window-list; do
+    schema="$BMS_SCHEMA.$comp"
+    gsettings writable "$schema" pipeline-auto-mode >/dev/null 2>&1 || continue
+    pipeline="$BMS_PIPELINE"
+    [ "$comp" = dash-to-dock ] && pipeline="$BMS_DOCK_PIPELINE"
+    gsettings set "$schema" pipeline-auto-mode false
+    gsettings set "$schema" pipeline "$pipeline"
   done
+
+  gsettings set $BMS_SCHEMA.overview override-overview-component-style true
+  gsettings set $BMS_SCHEMA.overview style-components "$BMS_STYLE"
+  gsettings set $BMS_SCHEMA.appfolder style-dialogs "$BMS_STYLE"
+  gsettings set $BMS_SCHEMA.dash-to-dock style-dash-to-dock "$BMS_STYLE"
+  gsettings set $BMS_SCHEMA.popup style-popup "$BMS_STYLE"
 fi
 
 # Taskbar opacity (0–1). 0.95 keeps the acrylic tint nearly opaque; 0.80
@@ -181,8 +195,12 @@ Mode summary:
 - `win11-theme light` — Fluent Light everywhere; light taskbar.
 - `win11-theme mixed` — Fluent Dark **shell** theme with Fluent Light GTK apps. The taskbar, ArcMenu, date/system menus and notifications are dark with white text/icons; application windows, titlebars and the light Win11 app icons stay light. This is the "dark chrome, light apps" split: the shell theme and the GTK theme are independent.
 
-In `mixed` mode Blur My Shell's popup background override is turned off. Blur My Shell picks its popup style from `color-scheme`, which stays `prefer-light`, so leaving it on would paint ArcMenu and the other shell menus white over the dark shell theme. `light`/`dark` keep the override on.
+Blur My Shell's styles and blur pipelines follow the shell theme explicitly, because BMS's auto mode keys off `color-scheme` (which stays `prefer-light` in `mixed`) and BMS 81 renumbered its style enums to 0 light / 1 dark / 2 automatic (overview: 0 light / 1 dark / 2 transparent / 3 automatic) without migrating saved values:
 
-Blur My Shell 80+ also defaults `pipeline-auto-mode` to `true` for every component, and resolves the light/dark pipeline from `color-scheme` (via GNOME Shell's `Main.getStyleVariant()`), not from the loaded shell theme. In `mixed` mode `color-scheme` stays `prefer-light` while the shell theme is Fluent Dark, so auto mode would select the light pipeline (`pipeline_default_light`: brightness 1.0 plus a 50% white overlay) for the overview, popups, app folders and other shell surfaces, making the dark chrome look white-washed. `win11-theme` therefore sets `pipeline-auto-mode false` for those components in `mixed` and `true` in `dark`/`light`; `panel` and `lockscreen` keep auto mode (`panel`'s light pipeline is the neutral `pipeline_backdrop`, and the lock screen uses one custom pipeline for both modes).
+- `panel override-background false` — Dash to Panel owns the taskbar tint; with the override on BMS's `light-panel` class makes Fluent Light force white panel text.
+- `pipeline-auto-mode false` and `pipeline` on `appfolder`, `coverflow-alt-tab`, `dash-to-dock`, `lockscreen`, `overview`, `panel`, `popup`, `screenshot` and `window-list` — `pipeline_default` (`pipeline_dock` for `dash-to-dock`) in `dark`/`mixed`, `pipeline_default_light` (`pipeline_dock_light`) in `light`. The light pipeline blends its 50% white overlay in Normal mode, so auto mode washes the dark taskbar, overview backdrop and popups out to light grey. `applications` is left on auto: it follows the GTK apps, which stay light in `mixed`.
+- `overview override-overview-component-style true` and `overview style-components` — `1` (dark) in `dark`/`mixed`, `0` (light) in `light`. Automatic resolves light under `prefer-light` and paints the overview search bar and app grid light over the dark shell.
+- `appfolder style-dialogs`, `dash-to-dock style-dash-to-dock`, `popup style-popup` — `1` (dark) in `dark`/`mixed`, `0` (light) in `light`. A BMS 80 value of `2` (dark) now means automatic, which resolves light in `mixed`.
+- `popup override-background` — `true` in `light`/`dark`, `false` in `mixed`: leaving it on would paint ArcMenu and the other shell menus with BMS's light popup background over the dark shell theme.
 
 The shell theme reloads live (user-theme calls `Main.loadTheme()`), so the panel, taskbar and shell menus switch immediately — no logout is needed. Only apps that cached the old palette (see above) need restarting.

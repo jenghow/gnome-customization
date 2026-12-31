@@ -24,6 +24,7 @@ GNOME Shell 51 scans extension directories only at startup, imports `extension.j
 
 - `extension.js` is a small **loader** — the module the Shell caches. On `enable()`, and again 300 ms after any `.js` or `.css` file beside it changes (directory `Gio.FileMonitor`), it copies the current sources into a fresh revision directory under `$XDG_RUNTIME_DIR/desktop-widgets-reload/rev-*`, removes the previous revision, and imports `impl.js` from that new URL with a `?rev=…` query. The query string bypasses gjs's ESM module cache; because relative imports do not inherit it, the snapshot copy gives every helper module a fresh URL too. A load error (syntax error, bad import) is caught and logged as `[desktop-widgets] load failed: …`; the widget hides, the shell is unaffected, and the next successful save reloads it.
 - `impl.js` implements the widget lifecycle. It loads `widgets.css` itself from the revision directory through `St.ThemeContext.get_for_stage(global.stage).get_theme().load_stylesheet()` / `unload_stylesheet()`. The file is deliberately **not** named `stylesheet.css`: the Shell auto-loads only that name, once, and would not swap it on reload.
+- **Theme reloads (load-bearing):** `Main.loadTheme()` — called by `user-theme` on shell-theme changes and at every lock/unlock, and by the Shell on `color-scheme`/high-contrast changes — builds a **new** `St.Theme` and copies every custom stylesheet path from the previous theme into it. A stale path to a deleted `rev-*/widgets.css` makes `Main.loadTheme()` throw before it swaps the theme, so the Shell stays on the light fallback theme (dark tray text/icons over Dash to Panel's dark taskbar) and `user-theme` ends up in the ERROR state. `impl.js` therefore (a) unloads from the theme that is **current at unload time**, not the one captured at load, and (b) prunes every custom stylesheet under the snapshot directory before loading its own, so old revision paths left by a theme swap cannot linger. Keep both when editing `impl.js`.
 - While enabled, the loader owns the session-bus name `<DESKTOP_WIDGETS_DBUS_NAME>` and exports `<DESKTOP_WIDGETS_DBUS_NAME>.Reload()` at `/org/win11/DesktopWidgets` (returns `(bs)`: success and message). The `desktop-widgets-reload` CLI calls it. Saving an extension file and running the CLI are equivalent; the CLI additionally reports success or the load error.
 
 Only edits to `extension.js` itself still require a logout/login — the Shell caches that module (and can refuse changed sources with `A different version was loaded previously. You need to log out for changes to take effect.`). Edits to `impl.js`, `widget.js`, `config.js`, `weather.js`, `geocode.js`, `system.js`, `network.js`, `http.js` or `widgets.css` apply on save, or on demand with `desktop-widgets-reload`.
@@ -383,9 +384,22 @@ export default class DesktopWidgetsImpl {
     // The stylesheet is loaded here rather than by the Shell's extension
     // manager (it is named widgets.css, not stylesheet.css) so that a live
     // reload swaps the CSS along with the JS.
+    //
+    // Main.loadTheme() (user-theme reloads, color-scheme changes, session
+    // lock/unlock) replaces the stage's St.Theme and copies every custom
+    // stylesheet path into the new theme object, so unload must always target
+    // the theme that is current at unload time. A lingering custom stylesheet
+    // whose snapshot file was deleted makes the next Main.loadTheme() throw
+    // before it switches themes, leaving the Shell on the fallback theme and
+    // user-theme stuck in the ERROR state.
+    _currentTheme() {
+        return St.ThemeContext.get_for_stage(global.stage).get_theme();
+    }
+
     _loadStylesheet() {
         try {
-            const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+            const theme = this._currentTheme();
+            this._pruneStaleStylesheets(theme);
             const file = Gio.File.new_for_path(
                 GLib.build_filenamev([this._snapshotDir, STYLESHEET_FILENAME]));
             theme.load_stylesheet(file);
@@ -398,12 +412,35 @@ export default class DesktopWidgetsImpl {
         }
     }
 
-    _unloadStylesheet() {
-        if (this._theme && this._stylesheet) {
+    // Drop every custom stylesheet that points into our revision snapshot
+    // directory. Copies of stale rev-*/widgets.css paths can outlive a theme
+    // reload (the old theme object is replaced while extensions still hold a
+    // reference to it), and once the snapshot directory is gone they break
+    // Main.loadTheme() for every later theme switch.
+    _pruneStaleStylesheets(theme) {
+        const prefix = `${GLib.path_get_dirname(this._snapshotDir)}/`;
+        for (const file of theme.get_custom_stylesheets()) {
+            const path = file?.get_path?.() ?? '';
+            if (!path.startsWith(prefix))
+                continue;
             try {
-                this._theme.unload_stylesheet(this._stylesheet);
+                theme.unload_stylesheet(file);
             } catch (e) {
                 // already unloaded
+            }
+        }
+    }
+
+    _unloadStylesheet() {
+        if (this._stylesheet) {
+            for (const theme of new Set([this._currentTheme(), this._theme])) {
+                if (!theme)
+                    continue;
+                try {
+                    theme.unload_stylesheet(this._stylesheet);
+                } catch (e) {
+                    // not loaded in this theme / already unloaded
+                }
             }
         }
         this._theme = null;

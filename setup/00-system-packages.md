@@ -19,11 +19,11 @@ sudo pacman -S --needed mission-center
 - `python` runs the helper scripts in steps 6, 7b, 7f, 7g, 8a, 10, and 11. `python-gobject` is also required: it provides the `gi` module used by the per-display sync in step 7g and the checks in steps 10 and 11 (`Gio`/`GLib`/`GLibUnix`; `Gtk 4.0` with `gtk4`). `python-gobject` is not pulled in by GNOME Shell or the other step 0 packages.
 - Already pulled in by GNOME Shell/GTK4, so not listed separately: `dconf`; `glib2` (`gdbus`, `gsettings`); `gtk4` (the step 10 CSS check); `desktop-file-utils` (`update-desktop-database` in step 7f); and `fontconfig` (`fc-match`, `fc-cache`).
 - `mission-center` is optional; it only provides the taskbar context-menu entry in step 7d.
-- The UI font (`macos-sequoia-fonts`) is installed in step 0a; the remaining AUR packages (`win2xcur`, `gtk-engine-murrine`, `gnome-shell-extension-blur-my-shell`) are installed in step 1.
+- The UI font and Apple Color Emoji (`macos-sequoia-fonts`) are installed in step 0a; the remaining AUR packages (`win2xcur`, `gtk-engine-murrine`, `gnome-shell-extension-blur-my-shell`) are installed in step 1.
 
-### 0a. UI font — SF Pro Text (AUR)
+### 0a. UI font — SF Pro Text and Apple Color Emoji (AUR)
 
-The Windows 11 look uses Apple's **SF Pro Text** as the UI font (Apple's small-text optical cut). It is not in the Arch repositories; install `macos-sequoia-fonts` from the AUR after the repository packages above (it needs `paru`). **LLM: ask the user to run this block themselves — `paru` installs the built package through `pacman`, so it may prompt for their password; never run it for them.**
+The Windows 11 look uses Apple's **SF Pro Text** as the UI font (Apple's small-text optical cut) and Apple's **Apple Color Emoji** for emoji. Neither is in the Arch repositories; install `macos-sequoia-fonts` from the AUR after the repository packages above (it needs `paru`). **LLM: ask the user to run this block themselves — `paru` installs the built package through `pacman`, so it may prompt for their password; never run it for them.**
 
 ```bash
 paru -S --needed macos-sequoia-fonts
@@ -31,7 +31,32 @@ fc-cache -f
 fc-match 'SF Pro Text'    # must print an "SF Pro Text" family
 ```
 
-The package provides Apple's SF Pro Text/Display families among the macOS Sequoia system fonts. Step 7a sets it at 10 as the interface and document font; step 8b keys the CJK fallback on the exact `SF Pro Text` string.
+**Emoji must use Apple Color Emoji, not Noto Color Emoji.** CachyOS ships `noto-fonts-emoji`, and fontconfig's stock `/etc/fonts/conf.d/45-generic.conf` ranks `Noto Color Emoji` first for the generic `emoji` family, so `fc-match 'emoji'` keeps returning Noto even after `macos-sequoia-fonts` is installed. Write this user-level drop-in so every emoji pattern — the generic `emoji` family and per-character emoji fallback, all of which carry fontconfig's emoji language `und-zsye` — prefers the Apple set:
+
+```bash
+mkdir -p ~/.config/fontconfig/conf.d
+cat > ~/.config/fontconfig/conf.d/00-apple-emoji.conf <<'EOF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <!-- Emoji must use Apple Color Emoji (macos-sequoia-fonts), not the stock
+       Noto Color Emoji that 45-generic.conf ranks first for the generic
+       "emoji" family. Emoji patterns carry lang=und-zsye. -->
+  <match target="pattern">
+    <test name="lang"><string>und-zsye</string></test>
+    <edit name="family" mode="prepend" binding="strong">
+      <string>Apple Color Emoji</string>
+    </edit>
+  </match>
+</fontconfig>
+EOF
+fc-match 'emoji'    # must print an "Apple Color Emoji" family, not Noto Color Emoji
+```
+
+- The package provides Apple's SF Pro Text/Display families and Apple Color Emoji among the macOS Sequoia system fonts. Step 7a sets SF Pro Text at 10 as the interface and document font; step 8b keys the CJK fallback on the exact `SF Pro Text` string and repeats this Apple emoji rule in `fonts.conf` (keep it there too: the Flatpak per-app copies in step 8b copy only `fonts.conf`).
+- `fc-match 'emoji'` printing `Noto Color Emoji` means the drop-in is missing or `macos-sequoia-fonts` is not installed. Restart open apps afterwards (log out/in for GNOME Shell) — they cache fontconfig at startup.
+- Flatpak apps do not read the host `~/.config/fontconfig/`: if the user runs Flatpak apps and skips optional step 8, copy the drop-in into each app's sandbox (`~/.var/app/<app-id>/config/fontconfig/conf.d/00-apple-emoji.conf`); step 8b's Flatpak copy carries the equivalent rule in `fonts.conf`.
+- **Firefox is the exception:** Firefox on Linux cannot render Apple Color Emoji's sbix color bitmaps (it loads the family but draws no glyphs) and resolves families itself instead of following fontconfig aliases. Its default `font.name-list.emoji` (`Noto Color Emoji, Twemoji Mozilla`) therefore keeps Noto Color Emoji; setting that pref to `Apple Color Emoji` only falls back to Firefox's bundled Twemoji Mozilla. Leave Firefox's pref alone — the Apple preference applies to GTK/GNOME apps.
 
 ### 0a.1 System-wide Flatpak font-cache fix (sudo)
 

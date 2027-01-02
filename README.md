@@ -11,9 +11,10 @@ The result includes:
   clock.
 - Fluent light/dark GTK and shell themes (`Fluent-round-*`), including a
   configurable 3px focus border around the active window.
-- SF Pro Text UI font, Win11 app/folder icons and cursors, Bloom wallpapers,
-  mica blur, snap layouts, and Windows 11–style GTK titlebar buttons with an
-  optional 32px caption bar.
+- SF Pro Text UI font, Apple Color Emoji for emoji, Win11 app/folder icons and
+  cursors, Bloom wallpapers, mica blur, snap layouts, and Windows 11–style GTK
+  titlebar buttons with an optional 32px caption bar. (Firefox on Linux cannot
+  render Apple Color Emoji and keeps Noto Color Emoji — see step 0a.)
 - Optional CJK font scaling (YaHei / JhengHei / Malgun / Yu Gothic) and Flatpak
   font fixes.
 - Local extensions and helpers, including `win11-theme` (mode switcher),
@@ -59,8 +60,8 @@ setup index has the full section map and dependency notes.
    `sudo` commands; do not run them as the LLM), P4 resolve the font family.
 3. **Install packages**
    - [`setup/00-system-packages.md`](setup/00-system-packages.md) — step 0 repo
-     packages, 0a SF Pro Text (`macos-sequoia-fonts`), 0a.1 Flatpak font-cache
-     drop-in.
+     packages, 0a SF Pro Text + Apple Color Emoji (`macos-sequoia-fonts`),
+     0a.1 Flatpak font-cache drop-in.
    - [`setup/01-aur-packages.md`](setup/01-aur-packages.md) — step 1 remaining
      AUR packages; optional Windows 11 ISO font extraction.
 4. **Themes and desktop building blocks**
@@ -93,7 +94,8 @@ setup index has the full section map and dependency notes.
 6. **Optional CJK typography**
    - [`setup/08a-build-scaled-fonts.md`](setup/08a-build-scaled-fonts.md) —
      step 8a (needs ISO fonts).
-   - [`setup/08b-fontconfig.md`](setup/08b-fontconfig.md) — step 8b (after 8a).
+   - [`setup/08b-fontconfig.md`](setup/08b-fontconfig.md) — step 8b (after 8a;
+     keeps the Apple emoji preference and copies config into Flatpak apps).
 7. **Focus border and titlebars**
    - [`setup/09-focus-border.md`](setup/09-focus-border.md) — step 9 local
      `focus-border` extension (color config, live updates).

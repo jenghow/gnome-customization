@@ -1,6 +1,6 @@
 # Windows 11 Look for CachyOS / GNOME Shell 51 — Setup Instructions
 
-Turn a fresh CachyOS GNOME 51 (Wayland) desktop into a Windows 11-style environment: bottom 48px taskbar with Start centered next to the app icons, ArcMenu Start menu, Fluent light/dark themes, SF Pro Text, Win11 icons/cursors/Bloom wallpapers, mica blur, snap layouts, an accent border on the focused window, a stacked date-over-time taskbar clock, Windows 11 titlebar buttons with a 32px caption bar, right-edge desktop widgets (weather, system specifications, network), and, optionally, CJK UI text scaled 15% larger than Latin.
+Turn a fresh CachyOS GNOME 51 (Wayland) desktop into a Windows 11-style environment: bottom 48px taskbar with Start centered next to the app icons, ArcMenu Start menu, Fluent light/dark themes, SF Pro Text and Apple Color Emoji, Win11 icons/cursors/Bloom wallpapers, mica blur, snap layouts, an accent border on the focused window, a stacked date-over-time taskbar clock, Windows 11 titlebar buttons with a 32px caption bar, right-edge desktop widgets (weather, system specifications, network), and, optionally, CJK UI text scaled 15% larger than Latin.
 
 This file is the index. The guide is split into task-sized files under [`setup/`](setup/); load only the sections you need. Start with [`setup/front-matter.md`](setup/front-matter.md) for assumptions, placeholders and licensing, then run [`setup/preflight.md`](setup/preflight.md) before anything else.
 
@@ -17,7 +17,7 @@ This file is the index. The guide is split into task-sized files under [`setup/`
 |---|---|---|---|
 | — | [`front-matter.md`](setup/front-matter.md) | Assumptions, inputs/placeholders, licensing | read first |
 | — | [`preflight.md`](setup/preflight.md) | P1–P4 session, input, package/tool and font checks | mandatory before step 0 |
-| 0 | [`00-system-packages.md`](setup/00-system-packages.md) | Repository packages; step 0a installs SF Pro Text from the AUR, 0a.1 fixes the Flatpak font cache (sudo) | install once |
+| 0 | [`00-system-packages.md`](setup/00-system-packages.md) | Repository packages; step 0a installs SF Pro Text and the Apple Color Emoji preference from the AUR, 0a.1 fixes the Flatpak font cache (sudo) | install once |
 | 1 | [`01-aur-packages.md`](setup/01-aur-packages.md) | Remaining AUR packages; optional Windows 11 ISO font extraction | after step 0 |
 | 2 | [`02-gtk-theme.md`](setup/02-gtk-theme.md) | Fluent GTK theme (light + dark) | |
 | 2a | [`02-gtk-theme.md`](setup/02-gtk-theme.md) | Fluent GTK focus border (patched CSS) | part of step 2 |
@@ -35,7 +35,7 @@ This file is the index. The guide is split into task-sized files under [`setup/`
 | 7h | [`07h-stacked-clock.md`](setup/07h-stacked-clock.md) | Windows 11 stacked clock — date above time — custom local extension | after step 7b; loads at step 11 logout |
 | 7i | [`07i-desktop-widgets.md`](setup/07i-desktop-widgets.md) | Right-edge desktop widgets — weather + city geocoding, system specifications, network/IP — custom local extension + `desktop-widgets-reload` CLI | after step 7b; loads at step 11 logout |
 | 8a | [`08a-build-scaled-fonts.md`](setup/08a-build-scaled-fonts.md) | Optional scaled CJK font build | optional; needs ISO fonts |
-| 8b | [`08b-fontconfig.md`](setup/08b-fontconfig.md) | Optional CJK fallback and sizing config; per-app Flatpak copies | optional; after 8a |
+| 8b | [`08b-fontconfig.md`](setup/08b-fontconfig.md) | Optional CJK fallback and sizing config; repeats the Apple emoji rule and copies config for Flatpak apps | optional; after 8a |
 | 9 | [`09-focus-border.md`](setup/09-focus-border.md) | Active-window accent border extension | |
 | 10 | [`10-titlebar-buttons.md`](setup/10-titlebar-buttons.md) | Windows 11-style GTK titlebar buttons | |
 | 10a | [`10a-titlebar-height.md`](setup/10a-titlebar-height.md) | 32px Windows 11 caption bar | after step 10 |

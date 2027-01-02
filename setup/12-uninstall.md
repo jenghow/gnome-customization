@@ -45,7 +45,7 @@ rm -rf ~/.local/share/icons/Win11 ~/.local/share/icons/Win11-dark ~/.local/share
 rm -rf ~/.config/win11 ~/.config/gtk-4.0/assets
 rm -f ~/.config/gtk-4.0/gtk.css ~/.config/gtk-4.0/gtk-dark.css
 rm -f ~/.config/gtk-3.0/gtk.css ~/.config/gtk-3.0/settings.ini ~/.config/gtk-4.0/settings.ini
-rm -f ~/.config/fontconfig/fonts.conf
+rm -f ~/.config/fontconfig/fonts.conf ~/.config/fontconfig/conf.d/00-apple-emoji.conf
 rm -f ~/.local/bin/win11-theme ~/.local/bin/win11-titlebar ~/.local/bin/win11-focus-border
 # optional: rm -rf ~/Pictures/Wallpapers/Win11 ~/msfonts-work ~/.local/share/fonts/microsoft
 

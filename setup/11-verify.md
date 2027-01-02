@@ -23,6 +23,7 @@ gsettings get org.gnome.desktop.interface icon-theme
 gsettings get org.gnome.desktop.interface cursor-theme
 gsettings get org.gnome.desktop.interface font-name
 fc-match 'SF Pro Text'
+fc-match 'emoji'        # must print an "Apple Color Emoji" family, not Noto Color Emoji
 ls ~/.local/share/icons/Win11/cursors | wc -l
 ls ~/.local/share/themes/Fluent-round-Dark
 
@@ -55,6 +56,7 @@ Visual checklist:
 - [ ] `Super` opens ArcMenu's Windows 11 layout (search, pinned grid, All Apps, power)
 - [ ] Dark Fluent styling in Files and Settings; Chromium's ⋮ menu and `chrome://settings` consistently dark (restart Chromium after theme changes)
 - [ ] SF Pro Text, Win11 app/folder icons, Win11 cursors, Bloom wallpaper, mica blur on panel and overview
+- [ ] Emoji use Apple's artwork (Apple Color Emoji) in GNOME/GTK apps; `fc-match 'emoji'` prints an `Apple Color Emoji` family, not `Noto Color Emoji`. Firefox on Linux keeps Noto Color Emoji (see step 0a)
 - [ ] Window buttons minimize/maximize/close on the right, Windows 11 style (flat, 46px, `#C42B1C` close hover) in GTK3/GTK4 apps
 - [ ] GTK4/libadwaita windows use the 32px Windows 11 caption bar (`win11-titlebar win11`); GTK3 apps cap at 40px; `win11-titlebar default` restores the theme heights
 - [ ] No hot-corner activation; no Activities overview at session start

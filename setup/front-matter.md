@@ -6,7 +6,7 @@
 
 - Fresh CachyOS install, GNOME Shell 51.x on Wayland, one or more monitors, no pre-existing themes or extensions.
 - Run the commands from a terminal inside the GNOME session.
-- Most changes apply live; the shell theme, Blur My Shell, the custom extensions, and (when step 8 runs) the CJK fontconfig rules load after the logout/login in step 11.
+- Most changes apply live; the shell theme, Blur My Shell, the custom extensions, the Apple emoji fontconfig rule (step 0a), and (when step 8 runs) the CJK fontconfig rules load after the logout/login in step 11.
 - After setup, switch modes with `win11-theme dark|light|mixed` (step 4). `mixed` keeps GTK apps and icons light while the shell (taskbar, ArcMenu, menus, notifications) runs Fluent Dark with white text. The focus-border color is independent of the mode: `win11-theme border '#RRGGBB'` changes it (default `#0969C8`). Do **not** use GNOME Settings' Style toggle or GNOME Tweaks' "Legacy Applications" toggle — they only flip `color-scheme` and leave GTK apps inconsistent.
 
 **Inputs and placeholders**
